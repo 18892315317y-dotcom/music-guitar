@@ -1,0 +1,19 @@
+.DS_Store
+Thumbs.db
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Node / frontend
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+
+# IDE / local
+.cursor/
+.vscode/
+
+# Archives / local assets
+*.zip

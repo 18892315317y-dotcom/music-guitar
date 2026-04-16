@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="zh-CN"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;family=Inter:wght@300;400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+      tailwind.config = {
+        darkMode: "class",
+        theme: {
+          extend: {
+            colors: {
+              "on-tertiary-fixed-variant": "#655500",
+              "on-error": "#450900",
+              "surface-bright": "#2c2c2c",
+              "secondary": "#22EB5E",
+              "surface-container-highest": "#262626",
+              "secondary-fixed-dim": "#22EB5E",
+              "inverse-surface": "#fcf9f8",
+              "on-surface": "#FFFFFF",
+              "primary-fixed-dim": "#22EB5E",
+              "secondary-dim": "#22EB5E",
+              "outline-variant": "#484847",
+              "on-secondary-container": "#000000",
+              "surface-container": "#1a1a1a",
+              "surface-tint": "#22EB5E",
+              "error-dim": "#d53d18",
+              "inverse-on-surface": "#565555",
+              "tertiary-fixed": "#fad940",
+              "surface-variant": "#262626",
+              "on-tertiary": "#645400",
+              "on-error-container": "#ffd2c8",
+              "on-tertiary-fixed": "#453900",
+              "on-secondary-fixed": "#004b1c",
+              "inverse-primary": "#008d35",
+              "on-surface-variant": "#A0A0A0",
+              "on-primary-fixed": "#00230a",
+              "surface-container-low": "#131313",
+              "surface-container-lowest": "#000000",
+              "primary-fixed": "#22EB5E",
+              "tertiary-fixed-dim": "#ebca32",
+              "tertiary-dim": "#ebca32",
+              "primary-dim": "#22EB5E",
+              "on-secondary-fixed-variant": "#00712a",
+              "secondary-fixed": "#22EB5E",
+              "on-tertiary-container": "#5a4c00",
+              "outline": "#767575",
+              "error-container": "#b92902",
+              "tertiary-container": "#fad940",
+              "surface": "#0e0e0e",
+              "on-primary-container": "#00481b",
+              "primary": "#22EB5E",
+              "surface-dim": "#0e0e0e",
+              "on-primary": "#00561f",
+              "on-secondary": "#00511e",
+              "surface-container-high": "#20201f",
+              "on-primary-fixed-variant": "#00541e",
+              "primary-container": "#22EB5E",
+              "background": "#0e0e0e",
+              "tertiary": "#ffe88c",
+              "error": "#ff7351",
+              "secondary-container": "#008331",
+              "on-background": "#FFFFFF"
+            },
+            fontFamily: {
+              "headline": ["Plus Jakarta Sans"],
+              "body": ["Inter"],
+              "label": ["Inter"]
+            },
+            borderRadius: {"DEFAULT": "8px", "lg": "8px", "xl": "12px", "full": "9999px"},
+          },
+        },
+      }
+    </script>
+<style>
+      .material-symbols-outlined {
+        font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+      }
+      .glass-panel {
+        background: rgba(26, 26, 26, 0.7);
+        backdrop-filter: blur(20px);
+      }
+      .signature-gradient {
+        background: #22EB5E;
+      }
+    </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+</head>
+<body class="bg-background text-on-surface font-body selection:bg-primary selection:text-on-primary">
+<!-- TopAppBar -->
+<header class="w-full sticky top-0 z-50 bg-[#0e0e0e] flex items-center gap-2 px-4 py-4">
+<button class="p-1 flex-shrink-0 text-on-surface hover:text-primary transition-colors">
+<span class="material-symbols-outlined text-2xl">arrow_back</span>
+</button>
+<div class="flex-1 bg-surface-container flex items-center px-4 py-2 gap-3 rounded-full transition-all focus-within:ring-1 focus-within:ring-primary/40">
+<span class="material-symbols-outlined text-primary text-xl">search</span>
+<input class="bg-transparent border-none focus:ring-0 text-on-surface w-full font-medium placeholder:text-on-surface-variant text-sm" placeholder="搜索歌曲、艺人或曲谱" type="text" value="Beyond"/>
+<span class="material-symbols-outlined text-on-surface-variant cursor-pointer hover:text-on-surface text-lg">cancel</span>
+</div>
+<button class="flex-shrink-0 px-2 py-1 text-sm font-bold text-[#22EB5E] active:scale-95 transition-transform">
+        搜索
+    </button>
+</header>
+<main class="px-6 pb-32">
+<!-- Recent Search Section -->
+<section class="mt-6 mb-10">
+<div class="flex items-center justify-between mb-4">
+<h2 class="font-headline font-bold text-xs tracking-wider text-on-surface-variant uppercase">最近搜索</h2>
+<span class="material-symbols-outlined text-on-surface-variant text-sm cursor-pointer hover:text-error">delete</span>
+</div>
+<div class="flex flex-wrap gap-2">
+<span class="px-4 py-1.5 bg-surface-container rounded-full text-xs font-medium text-on-surface-variant hover:text-primary hover:bg-surface-bright cursor-pointer transition-colors">海阔天空</span>
+<span class="px-4 py-1.5 bg-surface-container rounded-full text-xs font-medium text-on-surface-variant hover:text-primary hover:bg-surface-bright cursor-pointer transition-colors">真的爱你</span>
+<span class="px-4 py-1.5 bg-surface-container rounded-full text-xs font-medium text-on-surface-variant hover:text-primary hover:bg-surface-bright cursor-pointer transition-colors">冷雨夜</span>
+<span class="px-4 py-1.5 bg-surface-container rounded-full text-xs font-medium text-on-surface-variant hover:text-primary hover:bg-surface-bright cursor-pointer transition-colors">光辉岁月</span>
+</div>
+</section>
+<!-- Search Results Section -->
+<section>
+<div class="flex items-baseline justify-between mb-6">
+<h1 class="font-headline font-extrabold text-2xl tracking-tight text-on-surface">搜索结果</h1>
+<span class="text-xs font-label text-on-surface-variant tracking-widest uppercase">128 首匹配</span>
+</div>
+<div class="space-y-4">
+<!-- Result Item 1 -->
+<div class="group bg-surface-container rounded-xl p-4 flex items-center gap-4 transition-all duration-300 hover:bg-surface-bright">
+<div class="relative w-16 h-16 rounded-lg overflow-hidden flex-shrink-0">
+<img alt="Album Art" class="w-full h-full object-cover" src="https://lh3.googleusercontent.com/aida-public/AB6AXuB1F6JIvd3K1WtE1vk4xtPFVbCuj6xPiPtPYlUBnEyy-ZtbTiNqY8fY7CzMAM7f-6G0NwAszHHubqAN3vPNedLcrynL-Ib7sbknGJrbwqiDpTOqaOeA90XWLAsQZDPkiHJmFxSzIQFviG887M2FynCF3z5vQCy8XTLW7CV-7haG40Iju4k6s1rGro-0J7Olxsb_IHOHVJUt-CsGjtGemL454La-sBpu2lm1pRPOURa6VfMcTdEQMpjMR48ozVan7VqAeHxn1yfA8TYZ"/>
+</div>
+<div class="flex-1 min-w-0">
+<h3 class="font-headline font-bold text-lg text-[#FFFFFF] truncate">海阔天空</h3>
+<p class="text-[#A0A0A0] text-sm flex items-center gap-2">
+<span>Beyond</span>
+<span class="w-1 h-1 rounded-full bg-outline-variant"></span>
+<span>大地</span>
+</p>
+</div>
+<button class="flex-shrink-0 px-4 py-2 rounded-full bg-[#22EB5E] text-[#000000] text-xs font-bold active:scale-95 transition-transform">
+                    添加至曲库
+                </button>
+</div>
+<!-- Result Item 2 -->
+<div class="group bg-surface-container rounded-xl p-4 flex items-center gap-4 transition-all duration-300 hover:bg-surface-bright">
+<div class="relative w-16 h-16 rounded-lg overflow-hidden flex-shrink-0">
+<img alt="Album Art" class="w-full h-full object-cover" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDGIvMi4dqiQ3CMqwTpHoUQ6mSu2ErYCQ21JJx4LdvZ9D8heHYtZUn6Zk4hiOJDdF3Km05IgyXmE8GSMoWMf_5Tq7Dn8dw-deWc0dNhtQNErx-czj9sqEulmko-UE5Yt7LPTCpvLkTx4gFXf5Nxtq8GHVZRZl1cp-WOtr0rgDVZDrfMbWP5IwQC86CfAO88JkG3rS_H9BKQ3scD-KO43SyudkRF3fkaanetfg1FzWDneYVUtdXIXGPEZ-ZlvuNPuGD_YFTdWhoPJfGQ"/>
+</div>
+<div class="flex-1 min-w-0">
+<h3 class="font-headline font-bold text-lg text-[#FFFFFF] truncate">真的爱你</h3>
+<p class="text-[#A0A0A0] text-sm flex items-center gap-2">
+<span>Beyond</span>
+<span class="w-1 h-1 rounded-full bg-outline-variant"></span>
+<span>Beyond IV</span>
+</p>
+</div>
+<button class="flex-shrink-0 px-4 py-2 rounded-full bg-[#22EB5E] text-[#000000] text-xs font-bold active:scale-95 transition-transform">
+                    添加至曲库
+                </button>
+</div>
+<!-- Result Item 3 -->
+<div class="group bg-surface-container rounded-xl p-4 flex items-center gap-4 transition-all duration-300 hover:bg-surface-bright">
+<div class="relative w-16 h-16 rounded-lg overflow-hidden flex-shrink-0">
+<img alt="Album Art" class="w-full h-full object-cover" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDhfSqBdS2P6-R2xQANZpMfTE9nguWrosR98YG3rLxHu6aWHPrGklF3MmV1ieHOXkbbtsS_JskpMuAWzHs9wVsOEAgAWPjtm9sjO2lsQEvyp1_Pto9HRaDXgF5BW-zPy5v3Pzn_hpi7x9s5zLeu1XspnKcTTG4iZkaeN-hlzmlgpfny9O8aJsy6Gfx0MZ0RIX1j5Xp9QTs7LSaKhlIdHfu9Znt-q310UXmsQmNHzKPUUTsXPnoKU3odSk4oNGA8UX_Y79B9kxPab_Sn"/>
+</div>
+<div class="flex-1 min-w-0">
+<h3 class="font-headline font-bold text-lg text-[#FFFFFF] truncate">情人</h3>
+<p class="text-[#A0A0A0] text-sm flex items-center gap-2">
+<span>Beyond</span>
+<span class="w-1 h-1 rounded-full bg-outline-variant"></span>
+<span>乐与怒</span>
+</p>
+</div>
+<button class="flex-shrink-0 px-4 py-2 rounded-full bg-[#22EB5E] text-[#000000] text-xs font-bold active:scale-95 transition-transform">
+                    添加至曲库
+                </button>
+</div>
+<!-- Result Item 4 -->
+<div class="group bg-surface-container rounded-xl p-4 flex items-center gap-4 transition-all duration-300 hover:bg-surface-bright">
+<div class="relative w-16 h-16 rounded-lg overflow-hidden flex-shrink-0">
+<img alt="Album Art" class="w-full h-full object-cover" src="https://lh3.googleusercontent.com/aida-public/AB6AXuB5tomjkj6q2fbadlg2KUk5nulDdWXLsgMMyuSyheQdkCSGqWLzpkEQ-Zz7952GKqSVDKtVtd_i-X0yThkFHUALAL92hmfvQrsaSGIEoaUWVEBO-kImpUG630MClsuu3fXNqbk_dGGFgJlpnfRK-2xgZ8L47XhYLArRCaAnv2KRmHUYkvUN6rXEhG1-GQ5RzOUY689v_NuNYTb8KHxshxr4r9p8CLLyBrEFd6ecMsAg54WZJPhseoPad8LyNOsiGwXxptsU8Grwrumq"/>
+</div>
+<div class="flex-1 min-w-0">
+<h3 class="font-headline font-bold text-lg text-[#FFFFFF] truncate">光辉岁月</h3>
+<p class="text-[#A0A0A0] text-sm flex items-center gap-2">
+<span>Beyond</span>
+<span class="w-1 h-1 rounded-full bg-outline-variant"></span>
+<span>命运派对</span>
+</p>
+</div>
+<button class="flex-shrink-0 px-4 py-2 rounded-full bg-[#22EB5E] text-[#000000] text-xs font-bold active:scale-95 transition-transform">
+                    添加至曲库
+                </button>
+</div>
+<!-- Result Item 5 -->
+<div class="group bg-surface-container rounded-xl p-4 flex items-center gap-4 transition-all duration-300 hover:bg-surface-bright">
+<div class="relative w-16 h-16 rounded-lg overflow-hidden flex-shrink-0">
+<img alt="Album Art" class="w-full h-full object-cover" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDnVP3aqv_xmXVbrhjC9s05ovgbxGyO8NF2dh38TJ5l6dYeUJhrskJQF6YOBet07f0j2-n0w23JjRb4fJJK6Z0B_ksmBUM5miPNKDEro_kac_cnQJ0iY7t6_AxXBmWzPRMC3YoThTmzS1nnYG_vwqDQHy2uCY7_NXCT7mwMyCG1-WLNBg2Rz1QEvdPvYGVoh1aHNsWsyfTDGAa3hgzmhXePR7lhxhVo7iZ9A1lxqRtgySpXs8jtgmFkcY7fyKOYa4hsKj4noHknhsLb"/>
+</div>
+<div class="flex-1 min-w-0">
+<h3 class="font-headline font-bold text-lg text-[#FFFFFF] truncate">灰色轨迹</h3>
+<p class="text-[#A0A0A0] text-sm flex items-center gap-2">
+<span>Beyond</span>
+<span class="w-1 h-1 rounded-full bg-outline-variant"></span>
+<span>天若有情</span>
+</p>
+</div>
+<button class="flex-shrink-0 px-4 py-2 rounded-full bg-[#22EB5E] text-[#000000] text-xs font-bold active:scale-95 transition-transform">
+                    添加至曲库
+                </button>
+</div>
+</div>
+</section>
+</main>
+</body></html>

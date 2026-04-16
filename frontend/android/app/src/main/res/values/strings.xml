@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">GuitarChordMagic</string>
+    <string name="title_activity_main">GuitarChordMagic</string>
+    <string name="package_name">com.chordmagic.app</string>
+    <string name="custom_url_scheme">com.chordmagic.app</string>
+</resources>

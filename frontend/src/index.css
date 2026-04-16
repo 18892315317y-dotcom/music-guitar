@@ -1,0 +1,300 @@
+
+@import "tailwindcss";
+
+/*
+ * 设计 token 对齐 stitch参考（_1 曲库 / _2 搜索 + soda_neon DESIGN.md）：
+ * - 主色「霓虹绿」: #22EB5E；底「空腔黑」: #0e0e0e；卡片层: #1a1a1a
+ * - 禁止硬描边分区：用 surface 层级差与留白（与参考 HTML 一致）
+ * - 标题：Plus Jakarta Sans；正文：Inter
+ * - 背景可选「吉他弦」竖向弱纹理（_1 .guitar-texture）
+ */
+
+@theme {
+  --color-primary-50: #052e14;
+  --color-primary-100: #0a4220;
+  --color-primary-500: #22eb5e;
+  --color-primary-600: #1ad955;
+  --color-primary-700: #12c44a;
+
+  --color-background: #0e0e0e;
+  --color-foreground: #ffffff;
+
+  --color-surface: #0e0e0e;
+  --color-surface-container: #1a1a1a;
+  --color-surface-bright: #2c2c2c;
+  --color-on-surface-variant: #a0a0a0;
+  --color-outline-soft: rgb(255 255 255 / 0.06);
+
+  --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+  --font-display: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
+
+  --shadow-neon: 0 14px 32px -8px rgb(34 235 94 / 0.35);
+  --color-header-bg: rgb(14 14 14 / 0.92);
+  --color-header-border: rgb(255 255 255 / 0.05);
+  --color-input-bg: rgb(255 255 255 / 0.05);
+  --color-input-border: rgb(255 255 255 / 0.1);
+  --color-input-text: rgb(241 245 249);
+  --color-input-placeholder: rgb(148 163 184);
+  --color-lyric-char: rgb(226 232 240);
+  --color-card-subtext: rgb(203 213 225);
+}
+
+body {
+  background-color: var(--color-background);
+  color: var(--color-foreground);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+[data-theme='day'] {
+  --color-background: #eef2f7;
+  --color-foreground: #0f172a;
+  --color-surface: #f4f7fb;
+  --color-surface-container: #ffffff;
+  --color-surface-bright: #f1f5f9;
+  --color-on-surface-variant: #475569;
+  --color-outline-soft: rgb(15 23 42 / 0.1);
+  --color-header-bg: rgb(244 247 251 / 0.92);
+  --color-header-border: rgb(15 23 42 / 0.12);
+  --color-input-bg: #ffffff;
+  --color-input-border: rgb(15 23 42 / 0.15);
+  --color-input-text: #0f172a;
+  --color-input-placeholder: #64748b;
+  --color-lyric-char: #0f172a;
+  --color-card-subtext: #334155;
+  --shadow-neon: 0 12px 22px -10px rgb(34 235 94 / 0.22);
+}
+
+/* 与 stitch参考/_1 一致的浅纹理层，叠加深色底 */
+.bg-app-guitar {
+  background-color: var(--color-surface);
+  background-image: repeating-linear-gradient(
+    0deg,
+    transparent,
+    transparent 40px,
+    rgb(255 255 255 / 0.03) 41px
+  );
+}
+
+.surface-card-neon {
+  background-color: var(--color-surface-container);
+  border-radius: 0.75rem;
+}
+
+.sticky-header-neon {
+  background-color: var(--color-header-bg);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--color-header-border);
+}
+
+.input-neon {
+  background-color: var(--color-input-bg);
+  border: 1px solid var(--color-input-border);
+  color: var(--color-input-text);
+}
+
+.input-neon::placeholder {
+  color: var(--color-input-placeholder);
+}
+
+.input-neon:focus {
+  outline: none;
+  border-color: rgb(34 235 94 / 0.45);
+  box-shadow: 0 0 0 2px rgb(34 235 94 / 0.15);
+}
+
+.btn-neon-primary {
+  background-color: var(--color-primary-500);
+  color: #000000;
+  box-shadow: var(--shadow-neon);
+}
+
+.btn-neon-primary:hover:not(:disabled) {
+  filter: brightness(1.06);
+}
+
+.btn-neon-primary:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.btn-neon-primary:disabled {
+  opacity: 0.45;
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+.transition-all-smooth {
+  transition-property: color, background-color, border-color, box-shadow, transform, opacity;
+  transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+  transition-duration: 220ms;
+}
+
+/* 统一布局引擎：普通/专业两种模式共享同一套网格数据 */
+.chord-grid-line {
+  margin-bottom: 0.35rem;
+}
+
+.chord-grid-line-inline .chord-grid-lanes {
+  margin-bottom: 0.1rem;
+}
+
+.chord-grid-chord-row {
+  min-height: 1.35em;
+  align-items: end;
+}
+
+.chord-grid-line-sheet .chord-grid-lanes {
+  margin-bottom: 0.2rem;
+}
+
+.chord-intro-flex {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  margin-bottom: 0.25rem;
+}
+
+.chord-intro-chip {
+  flex: 0 0 auto;
+}
+
+.chord-grid-section-label {
+  color: var(--color-on-surface-variant);
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  margin-bottom: 0.15rem;
+}
+
+.chord-grid-row {
+  display: grid;
+}
+
+/* 占据字格/避让列区间，和弦标在格内水平居中 */
+.chord-grid-chip-slot {
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  min-width: 0;
+}
+
+.chord-grid-chip {
+  justify-self: start;
+  border: 1px solid rgb(34 235 94 / 0.35);
+  background-color: rgb(34 235 94 / 0.15);
+  color: var(--color-primary-500);
+  border-radius: 0.375rem;
+  padding: 0.05rem 0.4rem;
+  font-size: 0.75em;
+  font-weight: 700;
+  line-height: 1.2;
+  box-shadow: 0 0 12px rgb(34 235 94 / 0.2);
+}
+
+.chord-grid-chip-inline {
+  font-size: 0.72em;
+}
+
+.chord-grid-chip-sheet {
+  font-size: 0.8em;
+}
+
+.chord-grid-lyric-row {
+  line-height: 1.65;
+}
+
+.chord-grid-lyric-char {
+  color: var(--color-lyric-char);
+  white-space: pre;
+}
+
+[data-theme='day'] .bg-app-guitar {
+  background-image: repeating-linear-gradient(
+    0deg,
+    transparent,
+    transparent 40px,
+    rgb(15 23 42 / 0.04) 41px
+  );
+}
+
+[data-theme='day'] .surface-card-neon {
+  box-shadow: 0 8px 20px -14px rgb(15 23 42 / 0.35);
+}
+
+[data-theme='day'] .chord-grid-chip {
+  border-color: rgb(34 235 94 / 0.45);
+  background-color: rgb(34 235 94 / 0.12);
+  box-shadow: 0 0 8px rgb(34 235 94 / 0.12);
+}
+
+[data-theme='day'] .text-slate-300 {
+  color: var(--color-card-subtext);
+}
+
+[data-theme='day'] .text-slate-200 {
+  color: #1e293b;
+}
+
+[data-theme='day'] .text-white {
+  color: #0f172a;
+}
+
+[data-theme='day'] .bg-black\/20,
+[data-theme='day'] .bg-black\/25 {
+  background-color: rgb(15 23 42 / 0.06);
+}
+
+[data-theme='day'] .border-white\/10,
+[data-theme='day'] .border-white\/5 {
+  border-color: rgb(15 23 42 / 0.12);
+}
+
+[data-theme='day'] .ring-white\/\[0\.04\] {
+  --tw-ring-color: rgb(15 23 42 / 0.08);
+}
+
+.theme-toggle-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  border: 1px solid rgb(255 255 255 / 0.12);
+  border-radius: 9999px;
+  background: rgb(0 0 0 / 0.2);
+  padding: 0.2rem;
+}
+
+.theme-toggle-btn {
+  border: 0;
+  background: transparent;
+  color: rgb(203 213 225);
+  border-radius: 9999px;
+  padding: 0.3rem 0.6rem;
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.theme-toggle-btn:hover {
+  background: rgb(255 255 255 / 0.08);
+}
+
+.theme-toggle-btn-active {
+  background: var(--color-primary-500);
+  color: #0b0f0c;
+}
+
+[data-theme='day'] .theme-toggle-group {
+  border-color: rgb(15 23 42 / 0.16);
+  background: rgb(15 23 42 / 0.06);
+}
+
+[data-theme='day'] .theme-toggle-btn {
+  color: #334155;
+}
+
+[data-theme='day'] .theme-toggle-btn:hover {
+  background: rgb(15 23 42 / 0.08);
+}
