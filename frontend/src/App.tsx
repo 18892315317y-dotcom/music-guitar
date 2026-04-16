@@ -89,6 +89,10 @@ const UI_TEXT = {
   tokenInput: '\u8f93\u5165',
   tokenOutput: '\u8f93\u51fa',
   tokenTotal: '\u5408\u8ba1',
+  lyricsSource: '\u6b4c\u8bcd\u6765\u6e90',
+  confidence: '\u7f6e\u4fe1\u5ea6',
+  orderCorrected: '\u987a\u5e8f\u5df2\u4fee\u6b63',
+  candidateAbnormal: '\u5019\u9009\u5f02\u5e38',
   footer:
     '\u672c\u5de5\u5177\u4ec5\u4f9b\u5b66\u4e60\u4e0e\u4ea4\u6d41\uff1b\u751f\u6210\u5185\u5bb9\u8bf7\u4ee5\u6743\u5a01\u8d44\u6599\u4e3a\u51c6\u5e76\u81ea\u884c\u6838\u5bf9\u3002',
 } as const
@@ -456,6 +460,7 @@ function App() {
     if (!song) return false
     return favoriteItems.some((item) => item.songName === song)
   }, [currentResult?.song_name, favoriteItems])
+  const resultWarnings = useMemo(() => currentResult?.warning_messages ?? [], [currentResult?.warning_messages])
 
   /** ??????? class????? span ????????? */
   const gridFontContext =
@@ -882,7 +887,11 @@ function App() {
               </div>
               {(currentResult.key_signature ||
                 currentResult.time_signature ||
-                currentResult.tempo_bpm) && (
+                currentResult.tempo_bpm ||
+                currentResult.lyrics_source ||
+                typeof currentResult.lyrics_confidence === 'number' ||
+                currentResult.order_corrected ||
+                currentResult.candidate_anomaly_flag) && (
                 <div className="mb-3 flex flex-wrap items-center gap-2 text-xs">
                   {currentResult.key_signature && (
                     <span className="rounded-full border border-white/10 bg-black/25 px-2.5 py-1 text-slate-200">
@@ -899,6 +908,33 @@ function App() {
                       {`${UI_TEXT.tempo}\uff1a${currentResult.tempo_bpm} BPM`}
                     </span>
                   )}
+                  {currentResult.lyrics_source && (
+                    <span className="rounded-full border border-white/10 bg-black/25 px-2.5 py-1 text-slate-200">
+                      {`${UI_TEXT.lyricsSource}\uff1a${currentResult.lyrics_source}`}
+                    </span>
+                  )}
+                  {typeof currentResult.lyrics_confidence === 'number' && (
+                    <span className="rounded-full border border-white/10 bg-black/25 px-2.5 py-1 text-slate-200">
+                      {`${UI_TEXT.confidence}\uff1a${currentResult.lyrics_confidence.toFixed(2)}`}
+                    </span>
+                  )}
+                  {currentResult.order_corrected && (
+                    <span className="rounded-full border border-amber-300/30 bg-amber-400/15 px-2.5 py-1 text-amber-100">
+                      {UI_TEXT.orderCorrected}
+                    </span>
+                  )}
+                  {currentResult.candidate_anomaly_flag && (
+                    <span className="rounded-full border border-amber-300/30 bg-amber-400/15 px-2.5 py-1 text-amber-100">
+                      {UI_TEXT.candidateAbnormal}
+                    </span>
+                  )}
+                </div>
+              )}
+              {resultWarnings.length > 0 && (
+                <div className="mb-3 rounded-xl border border-amber-300/25 bg-amber-400/10 px-4 py-3 text-sm leading-relaxed text-amber-50">
+                  {resultWarnings.map((message, idx) => (
+                    <p key={`${message}-${idx}`}>{message}</p>
+                  ))}
                 </div>
               )}
               <div className={`font-mono ${displayMode === 'sheet' ? 'text-sm' : 'text-base'}`}>

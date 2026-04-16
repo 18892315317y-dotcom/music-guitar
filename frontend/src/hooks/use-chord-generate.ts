@@ -28,6 +28,10 @@ export interface ChordResponse {
   prompt_tokens?: number
   completion_tokens?: number
   total_tokens?: number
+  low_confidence_warning?: boolean
+  candidate_anomaly_flag?: boolean
+  order_corrected?: boolean
+  warning_messages?: string[]
   error?: string
 }
 

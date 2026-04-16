@@ -88,3 +88,19 @@ class ChordGenerateResponse(BaseModel):
         default=None,
         description="本次生成总 token 数（输入+输出）。",
     )
+    low_confidence_warning: Optional[bool] = Field(
+        default=None,
+        description="歌词候选置信度较低，建议人工核对。",
+    )
+    candidate_anomaly_flag: Optional[bool] = Field(
+        default=None,
+        description="歌词候选存在结构或顺序异常风险。",
+    )
+    order_corrected: Optional[bool] = Field(
+        default=None,
+        description="后处理是否已对歌词行序/绑定关系做自动修正。",
+    )
+    warning_messages: Optional[list[str]] = Field(
+        default=None,
+        description="用于前端展示的提示消息列表。",
+    )

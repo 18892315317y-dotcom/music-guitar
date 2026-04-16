@@ -21,6 +21,9 @@ async def generate_chords(request: ChordGenerateRequest) -> ChordGenerateRespons
     locked_lyrics = (request.lyrics_text or "").strip() or None
     lyrics_source = "user-provided" if locked_lyrics else "model-generated"
     lyrics_confidence = 1.0 if locked_lyrics else 0.0
+    low_confidence_warning = False
+    candidate_anomaly_flag = False
+    warning_messages: list[str] = []
 
     if not locked_lyrics:
         selected = await select_best_lyrics(request.song_name, request.artist)
@@ -28,6 +31,9 @@ async def generate_chords(request: ChordGenerateRequest) -> ChordGenerateRespons
             locked_lyrics = selected.lyrics_text
             lyrics_source = selected.source
             lyrics_confidence = selected.confidence
+        low_confidence_warning = selected.low_confidence_warning
+        candidate_anomaly_flag = selected.candidate_anomaly_flag
+        warning_messages = selected.warning_messages or []
         logger.info(
             "歌词候选重排: source=%s confidence=%.3f candidates=%s",
             selected.source,
@@ -41,6 +47,9 @@ async def generate_chords(request: ChordGenerateRequest) -> ChordGenerateRespons
         locked_lyrics_text=locked_lyrics,
         lyrics_source=lyrics_source,
         lyrics_confidence=lyrics_confidence,
+        low_confidence_warning=low_confidence_warning,
+        candidate_anomaly_flag=candidate_anomaly_flag,
+        warning_messages=warning_messages,
     )
 
     if result.get("error", "").startswith("Error:"):
@@ -65,4 +74,8 @@ async def generate_chords(request: ChordGenerateRequest) -> ChordGenerateRespons
         prompt_tokens=result.get("prompt_tokens"),
         completion_tokens=result.get("completion_tokens"),
         total_tokens=result.get("total_tokens"),
+        low_confidence_warning=result.get("low_confidence_warning"),
+        candidate_anomaly_flag=result.get("candidate_anomaly_flag"),
+        order_corrected=result.get("order_corrected"),
+        warning_messages=result.get("warning_messages"),
     )

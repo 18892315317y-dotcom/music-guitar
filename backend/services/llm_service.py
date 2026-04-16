@@ -260,25 +260,83 @@ def _normalize_lyrics_block(text: str) -> list[str]:
     ]
 
 
+def _normalize_lyric_compare_key(line: str) -> str:
+    base = _normalize_lyric_line(line)
+    return "".join(
+        ch for ch in base if ch not in " ，。！？；：、“”‘’（）()《》【】\t"
+    )
+
+
+def _pick_best_matching_line(
+    lyric: str,
+    current_idx: int,
+    candidates: list[tuple[int, ChordLine, str]],
+) -> Optional[ChordLine]:
+    target_key = _normalize_lyric_compare_key(lyric)
+    if not target_key:
+        return None
+
+    exact_matches = [
+        (idx, line)
+        for idx, line, line_key in candidates
+        if line_key and line_key == target_key
+    ]
+    if exact_matches:
+        exact_matches.sort(key=lambda item: abs(item[0] - current_idx))
+        return exact_matches[0][1]
+
+    fuzzy_matches = []
+    for idx, line, line_key in candidates:
+        if not line_key:
+            continue
+        ratio = SequenceMatcher(None, target_key, line_key).ratio()
+        if ratio >= 0.82:
+            fuzzy_matches.append((ratio, abs(idx - current_idx), line))
+    if fuzzy_matches:
+        fuzzy_matches.sort(key=lambda item: (-item[0], item[1]))
+        return fuzzy_matches[0][2]
+    return None
+
+
 def _enforce_locked_lyrics(
     lines: list[ChordLine],
     locked_lyrics_text: str,
-) -> tuple[list[ChordLine], list[int]]:
+) -> tuple[list[ChordLine], list[int], bool]:
     """
-    锁定歌词强约束：输出行的 lyric 必须逐行等于锁定歌词，和弦尽量保留模型结果。
-    返回 (修复后的 lines, 不一致行号(1-based))。
+    锁定歌词强约束：优先按歌词内容重绑和弦行，避免模型行序错位时仅按索引覆盖。
+    返回 (修复后的 lines, 不一致行号(1-based), 是否发生顺序修正)。
     """
     locked_lines = _normalize_lyrics_block(locked_lyrics_text)
     if not locked_lines:
-        return lines, []
+        return lines, [], False
 
     fixed: list[ChordLine] = []
     mismatch_lines: list[int] = []
+    order_corrected = False
+    remaining: list[tuple[int, ChordLine, str]] = [
+        (idx, line, _normalize_lyric_compare_key(line.lyric))
+        for idx, line in enumerate(lines)
+    ]
     for idx, lyric in enumerate(locked_lines):
-        model_line = lines[idx] if idx < len(lines) else None
+        model_line = _pick_best_matching_line(lyric, idx, remaining)
+        if model_line is None and idx < len(lines):
+            model_line = lines[idx]
         model_lyric = _normalize_lyric_line(model_line.lyric) if model_line else ""
         if model_lyric != lyric:
             mismatch_lines.append(idx + 1)
+        if model_line is not None:
+            chosen_key = _normalize_lyric_compare_key(model_line.lyric)
+            remaining = [
+                item
+                for item in remaining
+                if not (item[1] is model_line and item[2] == chosen_key)
+            ]
+            original_idx = next(
+                (source_idx for source_idx, source_line in enumerate(lines) if source_line is model_line),
+                idx,
+            )
+            if original_idx != idx:
+                order_corrected = True
         fixed.append(
             ChordLine(
                 section=(model_line.section if model_line else None),
@@ -286,7 +344,7 @@ def _enforce_locked_lyrics(
                 chords=(model_line.chords if model_line else []),
             ),
         )
-    return fixed, mismatch_lines
+    return fixed, mismatch_lines, order_corrected
 
 
 def _parse_song_meta(payload_obj: dict) -> tuple[Optional[str], Optional[str], Optional[int]]:
@@ -350,6 +408,9 @@ async def generate_chords_from_llm(
     locked_lyrics_text: Optional[str] = None,
     lyrics_source: str = "model-generated",
     lyrics_confidence: float = 0.0,
+    low_confidence_warning: bool = False,
+    candidate_anomaly_flag: bool = False,
+    warning_messages: Optional[list[str]] = None,
 ) -> dict:
     """
     调用通义兼容接口生成和弦谱文本。
@@ -503,6 +564,7 @@ JSON 结构如下：
     prompt_tokens: Optional[int] = None
     completion_tokens: Optional[int] = None
     total_tokens: Optional[int] = None
+    order_corrected = False
     prompt_tokens, completion_tokens, total_tokens = _normalize_usage_tokens(parsed)
     payload_obj = _extract_json_block(content)
     if payload_obj:
@@ -514,9 +576,19 @@ JSON 结构如下：
                 raise ValueError("lines 字段不是数组")
 
             lines = [ChordLine.model_validate(item) for item in line_items]
+            parsed_raw_lines = _parse_bracket_text_to_lines(raw_text) if raw_text else []
 
             if locked_lyrics:
-                lines, lyric_mismatch_lines = _enforce_locked_lyrics(lines, locked_lyrics)
+                lines, lyric_mismatch_lines, order_corrected = _enforce_locked_lyrics(lines, locked_lyrics)
+                if parsed_raw_lines:
+                    parsed_locked_lines, parsed_mismatch, parsed_order_corrected = _enforce_locked_lyrics(
+                        parsed_raw_lines,
+                        locked_lyrics,
+                    )
+                    if len(parsed_mismatch) < len(lyric_mismatch_lines):
+                        lines = parsed_locked_lines
+                        lyric_mismatch_lines = parsed_mismatch
+                        order_corrected = order_corrected or parsed_order_corrected
             elif raw_text:
                 lines = _reconcile_lines_with_raw_text(lines, raw_text)
             lines = _finalize_line_anchors(lines)
@@ -548,6 +620,10 @@ JSON 结构如下：
                 "prompt_tokens": prompt_tokens,
                 "completion_tokens": completion_tokens,
                 "total_tokens": total_tokens,
+                "low_confidence_warning": low_confidence_warning,
+                "candidate_anomaly_flag": candidate_anomaly_flag,
+                "order_corrected": order_corrected,
+                "warning_messages": warning_messages or None,
             }
         except Exception as e:
             logger.warning("v2 JSON 校验失败，回退 v1 解析: %s", e)
@@ -555,7 +631,7 @@ JSON 结构如下：
     # 兜底：将文本按 v1 格式解析为结构化 lines
     fallback_lines = _parse_bracket_text_to_lines(content)
     if locked_lyrics:
-        fallback_lines, lyric_mismatch_lines = _enforce_locked_lyrics(
+        fallback_lines, lyric_mismatch_lines, order_corrected = _enforce_locked_lyrics(
             fallback_lines,
             locked_lyrics,
         )
@@ -583,4 +659,8 @@ JSON 结构如下：
         "prompt_tokens": prompt_tokens,
         "completion_tokens": completion_tokens,
         "total_tokens": total_tokens,
+        "low_confidence_warning": low_confidence_warning,
+        "candidate_anomaly_flag": candidate_anomaly_flag,
+        "order_corrected": order_corrected,
+        "warning_messages": warning_messages or None,
     }
