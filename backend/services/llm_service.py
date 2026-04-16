@@ -327,6 +327,23 @@ def _parse_song_meta(payload_obj: dict) -> tuple[Optional[str], Optional[str], O
     return (key_text or None), (time_text or None), tempo_bpm
 
 
+def _normalize_usage_tokens(
+    payload: DashScopeChatCompletion,
+) -> tuple[Optional[int], Optional[int], Optional[int]]:
+    usage = payload.usage
+    if usage is None:
+        return (None, None, None)
+
+    prompt = usage.prompt_tokens if usage.prompt_tokens is not None else usage.input_tokens
+    completion = (
+        usage.completion_tokens if usage.completion_tokens is not None else usage.output_tokens
+    )
+    total = usage.total_tokens
+    if total is None and (prompt is not None or completion is not None):
+        total = int(prompt or 0) + int(completion or 0)
+    return (prompt, completion, total)
+
+
 async def generate_chords_from_llm(
     song_name: str,
     artist: Optional[str] = None,
@@ -434,7 +451,7 @@ JSON 结构如下：
 """
 
     payload = {
-        "model": "qwen3.5-plus",
+        "model": "qwen3.6-plus-2026-04-02",
         "messages": [
             {
                 "role": "system",
@@ -483,6 +500,10 @@ JSON 结构如下：
     key_signature: Optional[str] = None
     time_signature: Optional[str] = None
     tempo_bpm: Optional[int] = None
+    prompt_tokens: Optional[int] = None
+    completion_tokens: Optional[int] = None
+    total_tokens: Optional[int] = None
+    prompt_tokens, completion_tokens, total_tokens = _normalize_usage_tokens(parsed)
     payload_obj = _extract_json_block(content)
     if payload_obj:
         try:
@@ -524,6 +545,9 @@ JSON 结构如下：
                 "key_signature": key_signature,
                 "time_signature": time_signature,
                 "tempo_bpm": tempo_bpm,
+                "prompt_tokens": prompt_tokens,
+                "completion_tokens": completion_tokens,
+                "total_tokens": total_tokens,
             }
         except Exception as e:
             logger.warning("v2 JSON 校验失败，回退 v1 解析: %s", e)
@@ -556,4 +580,7 @@ JSON 结构如下：
         "key_signature": key_signature,
         "time_signature": time_signature,
         "tempo_bpm": tempo_bpm,
+        "prompt_tokens": prompt_tokens,
+        "completion_tokens": completion_tokens,
+        "total_tokens": total_tokens,
     }

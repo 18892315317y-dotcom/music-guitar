@@ -25,6 +25,9 @@ export interface ChordResponse {
   key_signature?: string
   time_signature?: string
   tempo_bpm?: number
+  prompt_tokens?: number
+  completion_tokens?: number
+  total_tokens?: number
   error?: string
 }
 

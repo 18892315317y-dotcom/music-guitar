@@ -76,3 +76,15 @@ class ChordGenerateResponse(BaseModel):
         default=None,
         description="拍速（BPM），例如 72、96、128。",
     )
+    prompt_tokens: Optional[int] = Field(
+        default=None,
+        description="本次生成输入 token 数。",
+    )
+    completion_tokens: Optional[int] = Field(
+        default=None,
+        description="本次生成输出 token 数。",
+    )
+    total_tokens: Optional[int] = Field(
+        default=None,
+        description="本次生成总 token 数（输入+输出）。",
+    )

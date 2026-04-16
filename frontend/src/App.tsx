@@ -38,6 +38,17 @@ type SavedChordItem = {
   data: ChordResponse
 }
 
+type GenerationLogItem = {
+  id: string
+  songName: string
+  artist: string
+  createdAt: string
+  durationMs: number
+  promptTokens: number
+  completionTokens: number
+  totalTokens: number
+}
+
 const UI_TEXT = {
   appTitle: '\u548c\u5f26\u9b54\u6cd5',
   appSubtitle: '\u8f93\u5165\u6b4c\u540d\u4e0e\u6b4c\u624b\uff0c\u4e00\u952e\u751f\u6210\u5409\u4ed6\u548c\u5f26\u8c31',
@@ -73,6 +84,11 @@ const UI_TEXT = {
   remove: '\u79fb\u9664',
   logsTitle: '\u65e5\u5fd7\u4fe1\u606f',
   noLogs: '\u6682\u65e0\u65e5\u5fd7',
+  duration: '\u8017\u65f6',
+  tokenUsage: '\u672c\u6b21 Token',
+  tokenInput: '\u8f93\u5165',
+  tokenOutput: '\u8f93\u51fa',
+  tokenTotal: '\u5408\u8ba1',
   footer:
     '\u672c\u5de5\u5177\u4ec5\u4f9b\u5b66\u4e60\u4e0e\u4ea4\u6d41\uff1b\u751f\u6210\u5185\u5bb9\u8bf7\u4ee5\u6743\u5a01\u8d44\u6599\u4e3a\u51c6\u5e76\u81ea\u884c\u6838\u5bf9\u3002',
 } as const
@@ -101,13 +117,27 @@ function readItemsFromStorage(key: string): SavedChordItem[] {
   }
 }
 
-function readLogsFromStorage(): string[] {
+function readLogsFromStorage(): GenerationLogItem[] {
   if (typeof window === 'undefined') return []
   try {
     const raw = window.localStorage.getItem(LOG_STORAGE_KEY)
     if (!raw) return []
     const parsed = JSON.parse(raw) as unknown
-    return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === 'string') : []
+    if (!Array.isArray(parsed)) return []
+    return parsed.filter((item): item is GenerationLogItem => {
+      if (!item || typeof item !== 'object') return false
+      const it = item as Partial<GenerationLogItem>
+      return (
+        typeof it.id === 'string' &&
+        typeof it.songName === 'string' &&
+        typeof it.artist === 'string' &&
+        typeof it.createdAt === 'string' &&
+        typeof it.durationMs === 'number' &&
+        typeof it.promptTokens === 'number' &&
+        typeof it.completionTokens === 'number' &&
+        typeof it.totalTokens === 'number'
+      )
+    })
   } catch {
     return []
   }
@@ -383,7 +413,7 @@ function App() {
   const [favoriteItems, setFavoriteItems] = useState<SavedChordItem[]>(() =>
     readItemsFromStorage(FAVORITE_STORAGE_KEY),
   )
-  const [runtimeLogs, setRuntimeLogs] = useState<string[]>(() => readLogsFromStorage())
+  const [runtimeLogs, setRuntimeLogs] = useState<GenerationLogItem[]>(() => readLogsFromStorage())
   const [viewingResult, setViewingResult] = useState<ChordResponse | null>(null)
   const [themeMode, setThemeMode] = useState<ThemeMode>(() => {
     if (typeof window === 'undefined') return 'night'
@@ -412,9 +442,12 @@ function App() {
     window.localStorage.setItem(LOG_STORAGE_KEY, JSON.stringify(runtimeLogs))
   }, [runtimeLogs])
 
-  const pushLog = (message: string) => {
-    const stamp = new Date().toLocaleString('zh-CN', { hour12: false })
-    setRuntimeLogs((prev) => [`[${stamp}] ${message}`, ...prev].slice(0, MAX_LOG_SIZE))
+  const pushGenerationLog = (payload: Omit<GenerationLogItem, 'id'>) => {
+    const item: GenerationLogItem = {
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      ...payload,
+    }
+    setRuntimeLogs((prev) => [item, ...prev].slice(0, MAX_LOG_SIZE))
   }
 
   const currentResult = viewingResult ?? chordData
@@ -457,7 +490,7 @@ function App() {
     if (!songName.trim()) return
     setViewingResult(null)
     setActiveTab('generator')
-    pushLog(`\u53d1\u8d77\u751f\u6210\uff1a${songName.trim()}${artist.trim() ? ` - ${artist.trim()}` : ''}`)
+    const startedAt = Date.now()
     const result = await generate(songName, artist)
     if (!result?.song_name) return
     const item: SavedChordItem = {
@@ -469,7 +502,18 @@ function App() {
     }
     setHistoryItems((prev) => [item, ...prev].slice(0, MAX_HISTORY_SIZE))
     setViewingResult(result)
-    pushLog(`\u751f\u6210\u5b8c\u6210\uff1a${item.songName}${item.artist ? ` - ${item.artist}` : ''}`)
+    const inTokens = result.prompt_tokens ?? 0
+    const outTokens = result.completion_tokens ?? 0
+    const totalTokens = result.total_tokens ?? inTokens + outTokens
+    pushGenerationLog({
+      songName: item.songName,
+      artist: item.artist,
+      createdAt: new Date().toISOString(),
+      durationMs: Math.max(1, Date.now() - startedAt),
+      promptTokens: inTokens,
+      completionTokens: outTokens,
+      totalTokens,
+    })
   }
 
   const handleToggleFavorite = () => {
@@ -477,7 +521,6 @@ function App() {
     const existing = favoriteItems.find((item) => item.songName === currentResult.song_name)
     if (existing) {
       setFavoriteItems((prev) => prev.filter((item) => item.id !== existing.id))
-      pushLog(`\u53d6\u6d88\u6536\u85cf\uff1a${currentResult.song_name}`)
       return
     }
     const item: SavedChordItem = {
@@ -488,7 +531,6 @@ function App() {
       data: currentResult,
     }
     setFavoriteItems((prev) => [item, ...prev])
-    pushLog(`\u6536\u85cf\u6210\u529f\uff1a${item.songName}`)
   }
 
   const openSavedItem = (item: SavedChordItem) => {
@@ -497,17 +539,14 @@ function App() {
     setArtist(item.artist)
     setDisplayMode('inline')
     setActiveTab('generator')
-    pushLog(`\u6253\u5f00\u8bb0\u5f55\uff1a${item.songName}`)
   }
 
   const removeHistoryItem = (id: string) => {
     setHistoryItems((prev) => prev.filter((item) => item.id !== id))
-    pushLog('\u5220\u9664\u5386\u53f2\u8bb0\u5f55')
   }
 
   const removeFavoriteItem = (id: string) => {
     setFavoriteItems((prev) => prev.filter((item) => item.id !== id))
-    pushLog('\u5220\u9664\u6536\u85cf')
   }
 
   return (
@@ -595,7 +634,7 @@ function App() {
                     >
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
-                          <div className="truncate text-base font-semibold text-slate-100">
+                          <div className="truncate text-base font-semibold text-foreground">
                             {`\u300a${item.songName}\u300b`}
                           </div>
                           <p className="mt-1 text-xs text-on-surface-variant">
@@ -629,7 +668,7 @@ function App() {
                     >
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
-                          <div className="truncate text-base font-semibold text-slate-100">
+                          <div className="truncate text-base font-semibold text-foreground">
                             {`\u300a${item.songName}\u300b`}
                           </div>
                           <p className="mt-1 text-xs text-on-surface-variant">
@@ -875,14 +914,33 @@ function App() {
         {activeTab === 'settings' && (
           <main className="flex flex-col gap-4">
             <section className="surface-card-neon p-5 sm:p-6">
-              <h2 className="font-display text-base font-semibold text-slate-100">
+              <h2 className="font-display text-base font-semibold text-foreground">
                 {UI_TEXT.logsTitle}
               </h2>
               <div className="mt-4 flex max-h-[56vh] flex-col gap-2 overflow-auto rounded-xl border border-white/10 bg-black/20 p-3 text-xs text-slate-200">
-                {runtimeLogs.map((line, idx) => (
-                  <p key={`${line}-${idx}`} className="break-words">
-                    {line}
-                  </p>
+                {runtimeLogs.map((log) => (
+                  <article key={log.id} className="rounded-lg border border-white/10 bg-black/25 p-3">
+                    <div className="truncate text-sm font-semibold text-foreground">
+                      {`\u300a${log.songName}\u300b`}
+                    </div>
+                    <p className="mt-1 text-[11px] text-on-surface-variant">
+                      {log.artist || '-'}  {new Date(log.createdAt).toLocaleString('zh-CN', { hour12: false })}
+                    </p>
+                    <div className="mt-2 flex flex-wrap items-center gap-2">
+                      <span className="rounded-full border border-white/10 px-2 py-1">
+                        {`${UI_TEXT.tokenInput}: ${log.promptTokens}`}
+                      </span>
+                      <span className="rounded-full border border-white/10 px-2 py-1">
+                        {`${UI_TEXT.tokenOutput}: ${log.completionTokens}`}
+                      </span>
+                      <span className="rounded-full border border-white/10 px-2 py-1">
+                        {`${UI_TEXT.tokenTotal}: ${log.totalTokens}`}
+                      </span>
+                      <span className="rounded-full border border-white/10 px-2 py-1">
+                        {`${UI_TEXT.duration}: ${(log.durationMs / 1000).toFixed(2)}s`}
+                      </span>
+                    </div>
+                  </article>
                 ))}
                 {runtimeLogs.length === 0 && (
                   <p className="text-on-surface-variant">{UI_TEXT.noLogs}</p>

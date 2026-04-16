@@ -62,4 +62,7 @@ async def generate_chords(request: ChordGenerateRequest) -> ChordGenerateRespons
         key_signature=result.get("key_signature"),
         time_signature=result.get("time_signature"),
         tempo_bpm=result.get("tempo_bpm"),
+        prompt_tokens=result.get("prompt_tokens"),
+        completion_tokens=result.get("completion_tokens"),
+        total_tokens=result.get("total_tokens"),
     )
