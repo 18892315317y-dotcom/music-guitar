@@ -6,7 +6,14 @@ import tseslint from 'typescript-eslint'
 import { defineConfig, globalIgnores } from 'eslint/config'
 
 export default defineConfig([
-  globalIgnores(['dist', 'src/_ui_backup_before_stitch', 'src/_ui_backup_before_neon']),
+  globalIgnores([
+    'dist',
+    'android',
+    '**/build/**',
+    '**/intermediates/**',
+    'src/_ui_backup_before_stitch',
+    'src/_ui_backup_before_neon',
+  ]),
   {
     files: ['**/*.{ts,tsx}'],
     extends: [

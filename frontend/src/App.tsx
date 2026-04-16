@@ -1,7 +1,18 @@
-import { Guitar, Music, Search } from 'lucide-react'
+import {
+  Guitar,
+  Heart,
+  Music,
+  Search,
+  Settings as SettingsIcon,
+  UserRound,
+} from 'lucide-react'
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import './index.css'
-import { useChordGenerate, type ChordLine } from './hooks/use-chord-generate'
+import {
+  useChordGenerate,
+  type ChordLine,
+  type ChordResponse,
+} from './hooks/use-chord-generate'
 import {
   createGridMeasureBundle,
   defaultGridMeasurer,
@@ -10,7 +21,97 @@ import {
 
 type DisplayMode = 'inline' | 'sheet'
 type ThemeMode = 'night' | 'day'
+type BottomTab = 'mine' | 'generator' | 'settings'
+type MineTab = 'history' | 'favorites'
 const THEME_STORAGE_KEY = 'chord_theme_mode'
+const HISTORY_STORAGE_KEY = 'chord_history_items'
+const FAVORITE_STORAGE_KEY = 'chord_favorite_items'
+const LOG_STORAGE_KEY = 'chord_runtime_logs'
+const MAX_HISTORY_SIZE = 80
+const MAX_LOG_SIZE = 150
+
+type SavedChordItem = {
+  id: string
+  songName: string
+  artist: string
+  createdAt: string
+  data: ChordResponse
+}
+
+const UI_TEXT = {
+  appTitle: '\u548c\u5f26\u9b54\u6cd5',
+  appSubtitle: '\u8f93\u5165\u6b4c\u540d\u4e0e\u6b4c\u624b\uff0c\u4e00\u952e\u751f\u6210\u5409\u4ed6\u548c\u5f26\u8c31',
+  themeToggleLabel: '\u4e3b\u9898\u6a21\u5f0f\u5207\u6362',
+  night: '\u591c\u665a',
+  day: '\u767d\u5929',
+  generateTitle: '\u751f\u6210\u548c\u5f26',
+  generateHint: '\u586b\u5199\u6b4c\u540d\uff0c\u5c3d\u91cf\u5199\u5168\u6b4c\u624b\u540d\uff0c\u51cf\u5c11\u540c\u540d\u6b4c\u66f2\u6b67\u4e49\u3002',
+  songName: '\u6b4c\u66f2\u540d\u79f0',
+  songPlaceholder: '\u4f8b\u5982\uff1a\u6674\u5929',
+  artist: '\u6b4c\u624b',
+  optional: '\u53ef\u9009',
+  artistPlaceholder: '\u4f8b\u5982\uff1aBeyond',
+  generating: '\u6b63\u5728\u751f\u6210\u548c\u5f26\u2026',
+  generateBtn: '\u751f\u6210\u548c\u5f26',
+  errorTitle: '\u51fa\u9519\u4e86',
+  resultModeLabel: '\u8c31\u9762\u663e\u793a\u6a21\u5f0f',
+  modeInline: '\u666e\u901a\u6a21\u5f0f',
+  modeSheet: '\u4e13\u4e1a\u8c31\u9762\u6a21\u5f0f',
+  keySignature: '\u8c03\u5f0f',
+  timeSignature: '\u8282\u62cd',
+  tempo: '\u901f\u5ea6',
+  favorite: '\u6536\u85cf',
+  favorited: '\u5df2\u6536\u85cf',
+  mine: '\u6211\u7684',
+  generator: '\u751f\u6210\u5668',
+  settings: '\u8bbe\u7f6e',
+  history: '\u5386\u53f2\u8bb0\u5f55',
+  favorites: '\u6536\u85cf\u5939',
+  emptyHistory: '\u6682\u65e0\u5386\u53f2\u8bb0\u5f55',
+  emptyFavorites: '\u6682\u65e0\u6536\u85cf\uff0c\u53ef\u5728\u751f\u6210\u5668\u4e2d\u6dfb\u52a0',
+  openInGenerator: '\u5728\u751f\u6210\u5668\u4e2d\u67e5\u770b',
+  remove: '\u79fb\u9664',
+  logsTitle: '\u65e5\u5fd7\u4fe1\u606f',
+  noLogs: '\u6682\u65e0\u65e5\u5fd7',
+  footer:
+    '\u672c\u5de5\u5177\u4ec5\u4f9b\u5b66\u4e60\u4e0e\u4ea4\u6d41\uff1b\u751f\u6210\u5185\u5bb9\u8bf7\u4ee5\u6743\u5a01\u8d44\u6599\u4e3a\u51c6\u5e76\u81ea\u884c\u6838\u5bf9\u3002',
+} as const
+
+function readItemsFromStorage(key: string): SavedChordItem[] {
+  if (typeof window === 'undefined') return []
+  try {
+    const raw = window.localStorage.getItem(key)
+    if (!raw) return []
+    const parsed = JSON.parse(raw) as unknown
+    if (!Array.isArray(parsed)) return []
+    return parsed.filter((item): item is SavedChordItem => {
+      if (!item || typeof item !== 'object') return false
+      const candidate = item as Partial<SavedChordItem>
+      return (
+        typeof candidate.id === 'string' &&
+        typeof candidate.songName === 'string' &&
+        typeof candidate.artist === 'string' &&
+        typeof candidate.createdAt === 'string' &&
+        !!candidate.data &&
+        typeof candidate.data === 'object'
+      )
+    })
+  } catch {
+    return []
+  }
+}
+
+function readLogsFromStorage(): string[] {
+  if (typeof window === 'undefined') return []
+  try {
+    const raw = window.localStorage.getItem(LOG_STORAGE_KEY)
+    if (!raw) return []
+    const parsed = JSON.parse(raw) as unknown
+    return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === 'string') : []
+  } catch {
+    return []
+  }
+}
 
 type LyricCell = {
   text: string
@@ -28,9 +129,9 @@ type LayoutLine = {
   section?: string
   totalCols: number
   lyricCells: LyricCell[]
-  /** 有歌词行：至少一行和弦轨（默认单轨横向避让） */
+  /** ?????????????? */
   lanes: PlacedChord[][]
-  /** 纯和弦/前奏行：横向排列，避免进入网格多轨导致竖条错位 */
+  /** ???/?????????????????? */
   introOnly?: boolean
   introSymbols?: string[]
 }
@@ -94,7 +195,7 @@ function buildLayout(lines: ChordLine[], measurer: GridMeasurer): LayoutLine[] {
   const MIN_GAP_COLS = 1
 
   /**
-   * 单轨横向避让：以锚点列 + max(字格宽, 标签宽) 占位，渲染时在格内居中，贴合弹唱「压在字上」观感。
+   * ???????anchor + max(????????) ????????????
    */
   const packSingleChordLane = (
     events: Array<{
@@ -274,6 +375,16 @@ function App() {
   const [songName, setSongName] = useState('')
   const [artist, setArtist] = useState('')
   const [displayMode, setDisplayMode] = useState<DisplayMode>('inline')
+  const [activeTab, setActiveTab] = useState<BottomTab>('generator')
+  const [mineTab, setMineTab] = useState<MineTab>('history')
+  const [historyItems, setHistoryItems] = useState<SavedChordItem[]>(() =>
+    readItemsFromStorage(HISTORY_STORAGE_KEY),
+  )
+  const [favoriteItems, setFavoriteItems] = useState<SavedChordItem[]>(() =>
+    readItemsFromStorage(FAVORITE_STORAGE_KEY),
+  )
+  const [runtimeLogs, setRuntimeLogs] = useState<string[]>(() => readLogsFromStorage())
+  const [viewingResult, setViewingResult] = useState<ChordResponse | null>(null)
   const [themeMode, setThemeMode] = useState<ThemeMode>(() => {
     if (typeof window === 'undefined') return 'night'
     const saved = window.localStorage.getItem(THEME_STORAGE_KEY)
@@ -286,7 +397,34 @@ function App() {
     window.localStorage.setItem(THEME_STORAGE_KEY, themeMode)
   }, [themeMode])
 
-  /** 与谱面容器一致的字号 class，测量 span 与网格共用同一套排版语境 */
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    window.localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(historyItems))
+  }, [historyItems])
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    window.localStorage.setItem(FAVORITE_STORAGE_KEY, JSON.stringify(favoriteItems))
+  }, [favoriteItems])
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    window.localStorage.setItem(LOG_STORAGE_KEY, JSON.stringify(runtimeLogs))
+  }, [runtimeLogs])
+
+  const pushLog = (message: string) => {
+    const stamp = new Date().toLocaleString('zh-CN', { hour12: false })
+    setRuntimeLogs((prev) => [`[${stamp}] ${message}`, ...prev].slice(0, MAX_LOG_SIZE))
+  }
+
+  const currentResult = viewingResult ?? chordData
+  const isFavorited = useMemo(() => {
+    const song = currentResult?.song_name
+    if (!song) return false
+    return favoriteItems.some((item) => item.songName === song)
+  }, [currentResult?.song_name, favoriteItems])
+
+  /** ??????? class????? span ????????? */
   const gridFontContext =
     displayMode === 'sheet' ? 'font-mono text-sm' : 'font-mono text-base'
   const lyricProbeClass = `${gridFontContext} chord-grid-lyric-char`.trim()
@@ -301,10 +439,10 @@ function App() {
   }, [lyricProbeClass, chordProbeClass])
 
   const layoutLines = useMemo(() => {
-    if (!chordData?.chords_text) return null
-    const normalized = normalizeResponseLines(chordData.chords_text, chordData.lines)
+    if (!currentResult?.chords_text) return null
+    const normalized = normalizeResponseLines(currentResult.chords_text, currentResult.lines)
     return buildLayout(normalized, gridBundle.measurer)
-  }, [chordData?.chords_text, chordData?.lines, gridBundle.measurer])
+  }, [currentResult, gridBundle.measurer])
 
   const chordLayout = useMemo(
     () =>
@@ -317,12 +455,64 @@ function App() {
   const handleGenerate = async (e: FormEvent) => {
     e.preventDefault()
     if (!songName.trim()) return
-    await generate(songName, artist)
+    setViewingResult(null)
+    setActiveTab('generator')
+    pushLog(`\u53d1\u8d77\u751f\u6210\uff1a${songName.trim()}${artist.trim() ? ` - ${artist.trim()}` : ''}`)
+    const result = await generate(songName, artist)
+    if (!result?.song_name) return
+    const item: SavedChordItem = {
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      songName: result.song_name,
+      artist: artist.trim(),
+      createdAt: new Date().toISOString(),
+      data: result,
+    }
+    setHistoryItems((prev) => [item, ...prev].slice(0, MAX_HISTORY_SIZE))
+    setViewingResult(result)
+    pushLog(`\u751f\u6210\u5b8c\u6210\uff1a${item.songName}${item.artist ? ` - ${item.artist}` : ''}`)
+  }
+
+  const handleToggleFavorite = () => {
+    if (!currentResult?.song_name) return
+    const existing = favoriteItems.find((item) => item.songName === currentResult.song_name)
+    if (existing) {
+      setFavoriteItems((prev) => prev.filter((item) => item.id !== existing.id))
+      pushLog(`\u53d6\u6d88\u6536\u85cf\uff1a${currentResult.song_name}`)
+      return
+    }
+    const item: SavedChordItem = {
+      id: `fav-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      songName: currentResult.song_name,
+      artist: artist.trim(),
+      createdAt: new Date().toISOString(),
+      data: currentResult,
+    }
+    setFavoriteItems((prev) => [item, ...prev])
+    pushLog(`\u6536\u85cf\u6210\u529f\uff1a${item.songName}`)
+  }
+
+  const openSavedItem = (item: SavedChordItem) => {
+    setViewingResult(item.data)
+    setSongName(item.songName)
+    setArtist(item.artist)
+    setDisplayMode('inline')
+    setActiveTab('generator')
+    pushLog(`\u6253\u5f00\u8bb0\u5f55\uff1a${item.songName}`)
+  }
+
+  const removeHistoryItem = (id: string) => {
+    setHistoryItems((prev) => prev.filter((item) => item.id !== id))
+    pushLog('\u5220\u9664\u5386\u53f2\u8bb0\u5f55')
+  }
+
+  const removeFavoriteItem = (id: string) => {
+    setFavoriteItems((prev) => prev.filter((item) => item.id !== id))
+    pushLog('\u5220\u9664\u6536\u85cf')
   }
 
   return (
     <div className="min-h-screen bg-app-guitar text-foreground" data-theme={themeMode}>
-      <header className="sticky-header-neon sticky top-0 z-50">
+      <header className="sticky-header-neon">
         <div className="mx-auto flex max-w-lg items-center gap-3 px-4 py-4">
           <div
             className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white/5 ring-1 ring-white/10"
@@ -332,20 +522,20 @@ function App() {
           </div>
           <div className="min-w-0 flex-1">
             <h1 className="font-display text-lg font-bold tracking-tight text-white sm:text-xl">
-              和弦魔法生成器
+              {UI_TEXT.appTitle}
             </h1>
             <p className="truncate text-xs text-on-surface-variant sm:text-sm">
-              输入歌名与歌手，一键生成吉他和弦谱
+              {UI_TEXT.appSubtitle}
             </p>
           </div>
-          <div className="theme-toggle-group" role="group" aria-label="主题模式切换">
+          <div className="theme-toggle-group" role="group" aria-label={UI_TEXT.themeToggleLabel}>
             <button
               type="button"
               className={`theme-toggle-btn ${themeMode === 'night' ? 'theme-toggle-btn-active' : ''}`}
               aria-pressed={themeMode === 'night'}
               onClick={() => setThemeMode('night')}
             >
-              夜晚
+              {UI_TEXT.night}
             </button>
             <button
               type="button"
@@ -353,14 +543,131 @@ function App() {
               aria-pressed={themeMode === 'day'}
               onClick={() => setThemeMode('day')}
             >
-              白天
+              {UI_TEXT.day}
             </button>
           </div>
         </div>
       </header>
 
-      <div className="mx-auto max-w-lg px-4 pb-16 pt-6 sm:px-6">
-        <main className="flex flex-col gap-6">
+      <div className="mx-auto max-w-lg px-4 pb-24 pt-6 sm:px-6">
+        {activeTab === 'mine' && (
+          <main className="flex flex-col gap-4">
+            <section className="surface-card-neon p-5 sm:p-6">
+              <div
+                className="inline-flex rounded-full border border-white/10 bg-black/20 p-1"
+                role="tablist"
+                aria-label={UI_TEXT.mine}
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={mineTab === 'history'}
+                  onClick={() => setMineTab('history')}
+                  className={`rounded-full px-3 py-1.5 text-xs font-semibold transition-all-smooth ${
+                    mineTab === 'history' ? 'bg-primary-500 text-black' : 'text-slate-300 hover:bg-white/5'
+                  }`}
+                >
+                  {UI_TEXT.history}
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={mineTab === 'favorites'}
+                  onClick={() => setMineTab('favorites')}
+                  className={`rounded-full px-3 py-1.5 text-xs font-semibold transition-all-smooth ${
+                    mineTab === 'favorites'
+                      ? 'bg-primary-500 text-black'
+                      : 'text-slate-300 hover:bg-white/5'
+                  }`}
+                >
+                  {UI_TEXT.favorites}
+                </button>
+              </div>
+            </section>
+
+            <section className="surface-card-neon p-5 sm:p-6">
+              <div className="flex flex-col gap-3">
+                {mineTab === 'history' &&
+                  historyItems.map((item) => (
+                    <article
+                      key={item.id}
+                      className="rounded-xl border border-white/10 bg-black/20 p-3 text-sm"
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <div className="truncate text-base font-semibold text-slate-100">
+                            {`\u300a${item.songName}\u300b`}
+                          </div>
+                          <p className="mt-1 text-xs text-on-surface-variant">
+                            {item.artist || '-'} ?{' '}
+                            {new Date(item.createdAt).toLocaleString('zh-CN', { hour12: false })}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          className="rounded-md border border-red-400/35 px-2 py-1 text-xs text-red-200 hover:bg-red-500/15"
+                          onClick={() => removeHistoryItem(item.id)}
+                        >
+                          {UI_TEXT.remove}
+                        </button>
+                      </div>
+                      <button
+                        type="button"
+                        className="mt-3 rounded-md border border-white/15 px-3 py-1.5 text-xs text-slate-200 hover:bg-white/5"
+                        onClick={() => openSavedItem(item)}
+                      >
+                        {UI_TEXT.openInGenerator}
+                      </button>
+                    </article>
+                  ))}
+
+                {mineTab === 'favorites' &&
+                  favoriteItems.map((item) => (
+                    <article
+                      key={item.id}
+                      className="rounded-xl border border-white/10 bg-black/20 p-3 text-sm"
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <div className="truncate text-base font-semibold text-slate-100">
+                            {`\u300a${item.songName}\u300b`}
+                          </div>
+                          <p className="mt-1 text-xs text-on-surface-variant">
+                            {item.artist || '-'} ?{' '}
+                            {new Date(item.createdAt).toLocaleString('zh-CN', { hour12: false })}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          className="rounded-md border border-red-400/35 px-2 py-1 text-xs text-red-200 hover:bg-red-500/15"
+                          onClick={() => removeFavoriteItem(item.id)}
+                        >
+                          {UI_TEXT.remove}
+                        </button>
+                      </div>
+                      <button
+                        type="button"
+                        className="mt-3 rounded-md border border-white/15 px-3 py-1.5 text-xs text-slate-200 hover:bg-white/5"
+                        onClick={() => openSavedItem(item)}
+                      >
+                        {UI_TEXT.openInGenerator}
+                      </button>
+                    </article>
+                  ))}
+
+                {mineTab === 'history' && historyItems.length === 0 && (
+                  <p className="text-sm text-on-surface-variant">{UI_TEXT.emptyHistory}</p>
+                )}
+                {mineTab === 'favorites' && favoriteItems.length === 0 && (
+                  <p className="text-sm text-on-surface-variant">{UI_TEXT.emptyFavorites}</p>
+                )}
+              </div>
+            </section>
+          </main>
+        )}
+
+        {activeTab === 'generator' && (
+          <main className="flex flex-col gap-6">
           <section
             className="surface-card-neon p-5 sm:p-6"
             aria-labelledby="form-heading"
@@ -371,10 +678,10 @@ function App() {
                   id="form-heading"
                   className="font-display text-xs font-bold uppercase tracking-widest text-on-surface-variant"
                 >
-                  生成和弦
+                  {UI_TEXT.generateTitle}
                 </h2>
                 <p className="mt-2 text-sm text-slate-300">
-                  必填歌名；歌手用于消歧同名歌曲
+                  {UI_TEXT.generateHint}
                 </p>
               </div>
               <div className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-white/5 ring-1 ring-white/10 sm:flex">
@@ -388,7 +695,7 @@ function App() {
                   htmlFor="song"
                   className="mb-2 block text-sm font-semibold text-slate-200"
                 >
-                  歌曲名称
+                  {UI_TEXT.songName}
                   <span className="ml-1 text-primary-500">*</span>
                 </label>
                 <div className="relative">
@@ -399,7 +706,7 @@ function App() {
                   <input
                     id="song"
                     type="text"
-                    placeholder="例如：海阔天空"
+                    placeholder={UI_TEXT.songPlaceholder}
                     required
                     value={songName}
                     onChange={(e) => setSongName(e.target.value)}
@@ -413,15 +720,15 @@ function App() {
                   htmlFor="artist"
                   className="mb-2 block text-sm font-semibold text-slate-200"
                 >
-                  歌手
+                  {UI_TEXT.artist}
                   <span className="ml-1.5 font-normal text-on-surface-variant">
-                    (可选)
+                    ({UI_TEXT.optional})
                   </span>
                 </label>
                 <input
                   id="artist"
                   type="text"
-                  placeholder="例如：Beyond"
+                  placeholder={UI_TEXT.artistPlaceholder}
                   value={artist}
                   onChange={(e) => setArtist(e.target.value)}
                   className="input-neon transition-all-smooth w-full rounded-lg px-4 py-3.5 text-sm sm:text-base"
@@ -456,12 +763,12 @@ function App() {
                         d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
                       />
                     </svg>
-                    正在生成…
+                    {UI_TEXT.generating}
                   </>
                 ) : (
                   <>
                     <Search className="h-5 w-5" strokeWidth={2.25} />
-                    生成和弦谱
+                    {UI_TEXT.generateBtn}
                   </>
                 )}
               </button>
@@ -473,12 +780,12 @@ function App() {
               role="alert"
               className="rounded-xl border border-red-500/35 bg-red-950/45 px-4 py-3.5 text-sm leading-relaxed text-red-100"
             >
-              <span className="font-semibold text-red-50">出错了</span>
+              <span className="font-semibold text-red-50">{UI_TEXT.errorTitle}</span>
               <span className="mt-1 block text-red-100/90">{error}</span>
             </div>
           )}
 
-          {chordData && chordLayout && (
+          {currentResult && chordLayout && (
             <section
               className="surface-card-neon animate-in fade-in zoom-in-95 slide-in-from-bottom-3 p-5 duration-500 sm:p-6"
               aria-labelledby="result-heading"
@@ -489,52 +796,68 @@ function App() {
                   className="font-display flex min-w-0 flex-1 items-center gap-2 text-lg font-bold tracking-tight text-white"
                 >
                   <span className="h-5 w-1 shrink-0 rounded-full bg-primary-500" aria-hidden />
-                  <span className="truncate">《{chordData.song_name}》</span>
+                  <span className="truncate">{`\u300a${currentResult.song_name}\u300b`}</span>
                 </h2>
-                <div
-                  className="inline-flex shrink-0 rounded-full border border-white/10 bg-black/20 p-1"
-                  role="group"
-                  aria-label="谱面显示模式"
-                >
+                <div className="flex shrink-0 items-center gap-2">
                   <button
                     type="button"
-                    onClick={() => setDisplayMode('inline')}
-                    className={`rounded-full px-3 py-1.5 text-xs font-semibold transition-all-smooth ${
-                      displayMode === 'inline'
-                        ? 'bg-primary-500 text-black'
-                        : 'text-slate-300 hover:bg-white/5'
+                    onClick={handleToggleFavorite}
+                    className={`inline-flex items-center gap-1 rounded-full border px-3 py-1.5 text-xs font-semibold transition-all-smooth ${
+                      isFavorited
+                        ? 'border-pink-300/55 bg-pink-400/20 text-pink-100'
+                        : 'border-white/15 bg-black/20 text-slate-200 hover:bg-white/5'
                     }`}
                   >
-                    普通模式
+                    <Heart className="h-3.5 w-3.5" />
+                    {isFavorited ? UI_TEXT.favorited : UI_TEXT.favorite}
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => setDisplayMode('sheet')}
-                    className={`rounded-full px-3 py-1.5 text-xs font-semibold transition-all-smooth ${
-                      displayMode === 'sheet'
-                        ? 'bg-primary-500 text-black'
-                        : 'text-slate-300 hover:bg-white/5'
-                    }`}
+                  <div
+                    className="inline-flex rounded-full border border-white/10 bg-black/20 p-1"
+                    role="group"
+                    aria-label={UI_TEXT.resultModeLabel}
                   >
-                    专业谱面模式
-                  </button>
+                    <button
+                      type="button"
+                      onClick={() => setDisplayMode('inline')}
+                      className={`rounded-full px-3 py-1.5 text-xs font-semibold transition-all-smooth ${
+                        displayMode === 'inline'
+                          ? 'bg-primary-500 text-black'
+                          : 'text-slate-300 hover:bg-white/5'
+                      }`}
+                    >
+                      {UI_TEXT.modeInline}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setDisplayMode('sheet')}
+                      className={`rounded-full px-3 py-1.5 text-xs font-semibold transition-all-smooth ${
+                        displayMode === 'sheet'
+                          ? 'bg-primary-500 text-black'
+                          : 'text-slate-300 hover:bg-white/5'
+                      }`}
+                    >
+                      {UI_TEXT.modeSheet}
+                    </button>
+                  </div>
                 </div>
               </div>
-              {(chordData.key_signature || chordData.time_signature || chordData.tempo_bpm) && (
+              {(currentResult.key_signature ||
+                currentResult.time_signature ||
+                currentResult.tempo_bpm) && (
                 <div className="mb-3 flex flex-wrap items-center gap-2 text-xs">
-                  {chordData.key_signature && (
+                  {currentResult.key_signature && (
                     <span className="rounded-full border border-white/10 bg-black/25 px-2.5 py-1 text-slate-200">
-                      调式：{chordData.key_signature}
+                      {`${UI_TEXT.keySignature}\uff1a${currentResult.key_signature}`}
                     </span>
                   )}
-                  {chordData.time_signature && (
+                  {currentResult.time_signature && (
                     <span className="rounded-full border border-white/10 bg-black/25 px-2.5 py-1 text-slate-200">
-                      节拍：{chordData.time_signature}
+                      {`${UI_TEXT.timeSignature}\uff1a${currentResult.time_signature}`}
                     </span>
                   )}
-                  {typeof chordData.tempo_bpm === 'number' && chordData.tempo_bpm > 0 && (
+                  {typeof currentResult.tempo_bpm === 'number' && currentResult.tempo_bpm > 0 && (
                     <span className="rounded-full border border-white/10 bg-black/25 px-2.5 py-1 text-slate-200">
-                      拍速：{chordData.tempo_bpm} BPM
+                      {`${UI_TEXT.tempo}\uff1a${currentResult.tempo_bpm} BPM`}
                     </span>
                   )}
                 </div>
@@ -546,12 +869,68 @@ function App() {
               </div>
             </section>
           )}
-        </main>
+          </main>
+        )}
+
+        {activeTab === 'settings' && (
+          <main className="flex flex-col gap-4">
+            <section className="surface-card-neon p-5 sm:p-6">
+              <h2 className="font-display text-base font-semibold text-slate-100">
+                {UI_TEXT.logsTitle}
+              </h2>
+              <div className="mt-4 flex max-h-[56vh] flex-col gap-2 overflow-auto rounded-xl border border-white/10 bg-black/20 p-3 text-xs text-slate-200">
+                {runtimeLogs.map((line, idx) => (
+                  <p key={`${line}-${idx}`} className="break-words">
+                    {line}
+                  </p>
+                ))}
+                {runtimeLogs.length === 0 && (
+                  <p className="text-on-surface-variant">{UI_TEXT.noLogs}</p>
+                )}
+              </div>
+            </section>
+          </main>
+        )}
 
         <footer className="mt-10 text-center text-xs text-on-surface-variant/90">
-          本工具仅供学习与交流，生成内容请以唱片出版物为准核对。
+          {UI_TEXT.footer}
         </footer>
       </div>
+
+      <nav className="fixed bottom-0 left-0 right-0 border-t border-white/10 bg-black/55 backdrop-blur-md">
+        <div className="mx-auto flex max-w-lg items-center justify-around px-4 py-2.5">
+          <button
+            type="button"
+            onClick={() => setActiveTab('mine')}
+            className={`flex min-w-[5rem] flex-col items-center gap-1 rounded-lg px-2 py-1 text-xs transition-all-smooth ${
+              activeTab === 'mine' ? 'text-primary-500' : 'text-slate-300'
+            }`}
+          >
+            <UserRound className="h-4 w-4" />
+            <span>{UI_TEXT.mine}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('generator')}
+            className={`flex min-w-[5rem] flex-col items-center gap-1 rounded-lg px-2 py-1 text-xs transition-all-smooth ${
+              activeTab === 'generator' ? 'text-primary-500' : 'text-slate-300'
+            }`}
+          >
+            <Music className="h-4 w-4" />
+            <span>{UI_TEXT.generator}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('settings')}
+            className={`flex min-w-[5rem] flex-col items-center gap-1 rounded-lg px-2 py-1 text-xs transition-all-smooth ${
+              activeTab === 'settings' ? 'text-primary-500' : 'text-slate-300'
+            }`}
+          >
+            <SettingsIcon className="h-4 w-4" />
+            <span>{UI_TEXT.settings}</span>
+          </button>
+        </div>
+      </nav>
     </div>
   )
 }

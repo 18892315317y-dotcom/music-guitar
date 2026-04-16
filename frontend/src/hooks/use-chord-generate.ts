@@ -64,6 +64,7 @@ export function useChordGenerate() {
         lyrics_text: lyricsText?.trim() ? lyricsText : null,
       })
       setChordData(response.data)
+      return response.data
     } catch (e: unknown) {
       if (axios.isAxiosError(e)) {
         const data = e.response?.data as { detail?: unknown } | undefined
@@ -82,6 +83,7 @@ export function useChordGenerate() {
       } else {
         setError('请求失败：未知错误')
       }
+      return null
     } finally {
       setLoading(false)
     }

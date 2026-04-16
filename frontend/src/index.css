@@ -2,12 +2,11 @@
 @import "tailwindcss";
 
 /*
- * 设计 token 对齐 stitch参考（_1 曲库 / _2 搜索 + soda_neon DESIGN.md）：
- * - 主色「霓虹绿」: #22EB5E；底「空腔黑」: #0e0e0e；卡片层: #1a1a1a
- * - 禁止硬描边分区：用 surface 层级差与留白（与参考 HTML 一致）
- * - 标题：Plus Jakarta Sans；正文：Inter
- * - 背景可选「吉他弦」竖向弱纹理（_1 .guitar-texture）
- */
+ * ?? token ?? stitch ???_1 ?? / _2 ?? + soda_neon DESIGN.md??
+ * - ???????#22EB5E???????#0e0e0e????: #1a1a1a
+ * - ????????? surface ?????????? HTML ???
+ * - ???Plus Jakarta Sans????Inter
+ * - ???????????????_1 .guitar-texture? */
 
 @theme {
   --color-primary-50: #052e14;
@@ -65,7 +64,7 @@ body {
   --shadow-neon: 0 12px 22px -10px rgb(34 235 94 / 0.22);
 }
 
-/* 与 stitch参考/_1 一致的浅纹理层，叠加深色底 */
+/* ? stitch ?? _1 ????????????? */
 .bg-app-guitar {
   background-color: var(--color-surface);
   background-image: repeating-linear-gradient(
@@ -130,7 +129,7 @@ body {
   transition-duration: 220ms;
 }
 
-/* 统一布局引擎：普通/专业两种模式共享同一套网格数据 */
+/* ????????? / ??????????????? */
 .chord-grid-line {
   margin-bottom: 0.35rem;
 }
@@ -173,7 +172,7 @@ body {
   display: grid;
 }
 
-/* 占据字格/避让列区间，和弦标在格内水平居中 */
+/* ????/????????????????? */
 .chord-grid-chip-slot {
   display: flex;
   justify-content: center;
@@ -225,9 +224,10 @@ body {
 }
 
 [data-theme='day'] .chord-grid-chip {
-  border-color: rgb(34 235 94 / 0.45);
-  background-color: rgb(34 235 94 / 0.12);
-  box-shadow: 0 0 8px rgb(34 235 94 / 0.12);
+  border-color: rgb(30 64 175 / 0.58);
+  background-color: rgb(37 99 235 / 0.16);
+  color: #1e40af;
+  box-shadow: 0 0 8px rgb(37 99 235 / 0.24);
 }
 
 [data-theme='day'] .text-slate-300 {
@@ -298,3 +298,4 @@ body {
 [data-theme='day'] .theme-toggle-btn:hover {
   background: rgb(15 23 42 / 0.08);
 }
+
