@@ -336,9 +336,9 @@ async def select_best_lyrics(
     )
     warnings: list[str] = []
     if low_confidence_warning:
-        warnings.append("歌词候选置信度较低，建议人工核对。")
+        warnings.append("候选分歧较大，建议人工核对。")
     if candidate_anomaly_flag:
-        warnings.append("歌词候选存在顺序或结构异常风险。")
+        warnings.append("顺序风险较高，建议人工核对。")
 
     logger.info(
         "歌词评分: source=%s total=%.3f agreement=%.3f order=%.3f repeat=%.3f consensus=%.3f anomaly=%.3f margin=%.3f",

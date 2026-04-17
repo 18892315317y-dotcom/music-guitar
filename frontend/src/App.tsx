@@ -6,9 +6,11 @@ import {
   Settings as SettingsIcon,
   UserRound,
 } from 'lucide-react'
-import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
+import axios from 'axios'
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import './index.css'
 import {
+  getApiRoot,
   useChordGenerate,
   type ChordLine,
   type ChordResponse,
@@ -24,11 +26,12 @@ type ThemeMode = 'night' | 'day'
 type BottomTab = 'mine' | 'generator' | 'settings'
 type MineTab = 'history' | 'favorites'
 const THEME_STORAGE_KEY = 'chord_theme_mode'
-const HISTORY_STORAGE_KEY = 'chord_history_items'
-const FAVORITE_STORAGE_KEY = 'chord_favorite_items'
-const LOG_STORAGE_KEY = 'chord_runtime_logs'
+const LEGACY_HISTORY_STORAGE_KEY = 'chord_history_items'
+const LEGACY_FAVORITE_STORAGE_KEY = 'chord_favorite_items'
+const LEGACY_LOG_STORAGE_KEY = 'chord_runtime_logs'
 const MAX_HISTORY_SIZE = 80
 const MAX_LOG_SIZE = 150
+const STORAGE_SYNC_DELAY_MS = 450
 
 type SavedChordItem = {
   id: string
@@ -47,6 +50,12 @@ type GenerationLogItem = {
   promptTokens: number
   completionTokens: number
   totalTokens: number
+}
+
+type StorageSnapshot = {
+  history_items: SavedChordItem[]
+  favorite_items: SavedChordItem[]
+  runtime_logs: GenerationLogItem[]
 }
 
 const UI_TEXT = {
@@ -97,53 +106,50 @@ const UI_TEXT = {
     '\u672c\u5de5\u5177\u4ec5\u4f9b\u5b66\u4e60\u4e0e\u4ea4\u6d41\uff1b\u751f\u6210\u5185\u5bb9\u8bf7\u4ee5\u6743\u5a01\u8d44\u6599\u4e3a\u51c6\u5e76\u81ea\u884c\u6838\u5bf9\u3002',
 } as const
 
-function readItemsFromStorage(key: string): SavedChordItem[] {
+function storageSnapshotUrl(): string {
+  const root = getApiRoot()
+  const path = '/api/storage/snapshot'
+  return root ? `${root}${path}` : path
+}
+
+async function fetchStorageSnapshot(): Promise<StorageSnapshot | null> {
+  try {
+    const response = await axios.get<StorageSnapshot>(storageSnapshotUrl())
+    return response.data
+  } catch {
+    return null
+  }
+}
+
+async function pushStorageSnapshot(snapshot: StorageSnapshot): Promise<void> {
+  await axios.put(storageSnapshotUrl(), snapshot)
+}
+
+function isSnapshotEmpty(snapshot: StorageSnapshot): boolean {
+  return (
+    (snapshot.history_items?.length ?? 0) === 0 &&
+    (snapshot.favorite_items?.length ?? 0) === 0 &&
+    (snapshot.runtime_logs?.length ?? 0) === 0
+  )
+}
+
+function readLegacyArray<T>(key: string): T[] {
   if (typeof window === 'undefined') return []
   try {
     const raw = window.localStorage.getItem(key)
     if (!raw) return []
     const parsed = JSON.parse(raw) as unknown
-    if (!Array.isArray(parsed)) return []
-    return parsed.filter((item): item is SavedChordItem => {
-      if (!item || typeof item !== 'object') return false
-      const candidate = item as Partial<SavedChordItem>
-      return (
-        typeof candidate.id === 'string' &&
-        typeof candidate.songName === 'string' &&
-        typeof candidate.artist === 'string' &&
-        typeof candidate.createdAt === 'string' &&
-        !!candidate.data &&
-        typeof candidate.data === 'object'
-      )
-    })
+    return Array.isArray(parsed) ? (parsed as T[]) : []
   } catch {
     return []
   }
 }
 
-function readLogsFromStorage(): GenerationLogItem[] {
-  if (typeof window === 'undefined') return []
-  try {
-    const raw = window.localStorage.getItem(LOG_STORAGE_KEY)
-    if (!raw) return []
-    const parsed = JSON.parse(raw) as unknown
-    if (!Array.isArray(parsed)) return []
-    return parsed.filter((item): item is GenerationLogItem => {
-      if (!item || typeof item !== 'object') return false
-      const it = item as Partial<GenerationLogItem>
-      return (
-        typeof it.id === 'string' &&
-        typeof it.songName === 'string' &&
-        typeof it.artist === 'string' &&
-        typeof it.createdAt === 'string' &&
-        typeof it.durationMs === 'number' &&
-        typeof it.promptTokens === 'number' &&
-        typeof it.completionTokens === 'number' &&
-        typeof it.totalTokens === 'number'
-      )
-    })
-  } catch {
-    return []
+function readLegacySnapshot(): StorageSnapshot {
+  return {
+    history_items: readLegacyArray<SavedChordItem>(LEGACY_HISTORY_STORAGE_KEY),
+    favorite_items: readLegacyArray<SavedChordItem>(LEGACY_FAVORITE_STORAGE_KEY),
+    runtime_logs: readLegacyArray<GenerationLogItem>(LEGACY_LOG_STORAGE_KEY),
   }
 }
 
@@ -411,14 +417,12 @@ function App() {
   const [displayMode, setDisplayMode] = useState<DisplayMode>('inline')
   const [activeTab, setActiveTab] = useState<BottomTab>('generator')
   const [mineTab, setMineTab] = useState<MineTab>('history')
-  const [historyItems, setHistoryItems] = useState<SavedChordItem[]>(() =>
-    readItemsFromStorage(HISTORY_STORAGE_KEY),
-  )
-  const [favoriteItems, setFavoriteItems] = useState<SavedChordItem[]>(() =>
-    readItemsFromStorage(FAVORITE_STORAGE_KEY),
-  )
-  const [runtimeLogs, setRuntimeLogs] = useState<GenerationLogItem[]>(() => readLogsFromStorage())
+  const [historyItems, setHistoryItems] = useState<SavedChordItem[]>([])
+  const [favoriteItems, setFavoriteItems] = useState<SavedChordItem[]>([])
+  const [runtimeLogs, setRuntimeLogs] = useState<GenerationLogItem[]>([])
+  const [storageHydrated, setStorageHydrated] = useState(false)
   const [viewingResult, setViewingResult] = useState<ChordResponse | null>(null)
+  const syncTimerRef = useRef<number | null>(null)
   const [themeMode, setThemeMode] = useState<ThemeMode>(() => {
     if (typeof window === 'undefined') return 'night'
     const saved = window.localStorage.getItem(THEME_STORAGE_KEY)
@@ -432,19 +436,48 @@ function App() {
   }, [themeMode])
 
   useEffect(() => {
-    if (typeof window === 'undefined') return
-    window.localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(historyItems))
-  }, [historyItems])
+    let mounted = true
+    ;(async () => {
+      const snapshot = await fetchStorageSnapshot()
+      if (!mounted) return
+      if (snapshot && !isSnapshotEmpty(snapshot)) {
+        setHistoryItems(snapshot.history_items ?? [])
+        setFavoriteItems(snapshot.favorite_items ?? [])
+        setRuntimeLogs(snapshot.runtime_logs ?? [])
+      } else {
+        const legacySnapshot = readLegacySnapshot()
+        if (!isSnapshotEmpty(legacySnapshot)) {
+          setHistoryItems(legacySnapshot.history_items)
+          setFavoriteItems(legacySnapshot.favorite_items)
+          setRuntimeLogs(legacySnapshot.runtime_logs)
+          await pushStorageSnapshot(legacySnapshot).catch(() => undefined)
+        }
+      }
+      setStorageHydrated(true)
+    })()
+    return () => {
+      mounted = false
+    }
+  }, [])
 
   useEffect(() => {
-    if (typeof window === 'undefined') return
-    window.localStorage.setItem(FAVORITE_STORAGE_KEY, JSON.stringify(favoriteItems))
-  }, [favoriteItems])
-
-  useEffect(() => {
-    if (typeof window === 'undefined') return
-    window.localStorage.setItem(LOG_STORAGE_KEY, JSON.stringify(runtimeLogs))
-  }, [runtimeLogs])
+    if (!storageHydrated) return
+    if (syncTimerRef.current !== null) {
+      window.clearTimeout(syncTimerRef.current)
+    }
+    syncTimerRef.current = window.setTimeout(() => {
+      void pushStorageSnapshot({
+        history_items: historyItems,
+        favorite_items: favoriteItems,
+        runtime_logs: runtimeLogs,
+      }).catch(() => undefined)
+    }, STORAGE_SYNC_DELAY_MS)
+    return () => {
+      if (syncTimerRef.current !== null) {
+        window.clearTimeout(syncTimerRef.current)
+      }
+    }
+  }, [storageHydrated, historyItems, favoriteItems, runtimeLogs])
 
   const pushGenerationLog = (payload: Omit<GenerationLogItem, 'id'>) => {
     const item: GenerationLogItem = {

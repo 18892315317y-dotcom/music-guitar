@@ -520,7 +520,7 @@ JSON 结构如下：
             },
             {"role": "user", "content": prompt},
         ],
-        "max_tokens": 3500,
+        "max_tokens": 4500,
         "temperature": 0.1,
         "enable_search": not bool(locked_lyrics),
         "enable_thinking": False,
