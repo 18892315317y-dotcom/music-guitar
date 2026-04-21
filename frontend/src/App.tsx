@@ -1,9 +1,11 @@
 import {
+  ExternalLink,
   Guitar,
   Heart,
   Music,
   Search,
   Settings as SettingsIcon,
+  User,
   UserRound,
 } from 'lucide-react'
 import axios from 'axios'
@@ -83,6 +85,8 @@ const UI_TEXT = {
   favorite: '\u6536\u85cf',
   favorited: '\u5df2\u6536\u85cf',
   mine: '\u6211\u7684',
+  mineTitle: '\u6211\u7684',
+  mineSubtitle: '\u4e3a\u60a8\u7cbe\u5fc3\u6311\u9009\u7684\u97f3\u6548\u5386\u53f2\u548c\u751f\u6210\u7684\u6770\u4f5c\u3002',
   generator: '\u751f\u6210\u5668',
   settings: '\u8bbe\u7f6e',
   history: '\u5386\u53f2\u8bb0\u5f55',
@@ -91,6 +95,7 @@ const UI_TEXT = {
   emptyFavorites: '\u6682\u65e0\u6536\u85cf\uff0c\u53ef\u5728\u751f\u6210\u5668\u4e2d\u6dfb\u52a0',
   openInGenerator: '\u5728\u751f\u6210\u5668\u4e2d\u67e5\u770b',
   remove: '\u79fb\u9664',
+  removeConfirm: '\u786e\u5b9a\u8981\u79fb\u9664\u8fd9\u6761\u8bb0\u5f55\u5417\uff1f',
   logsTitle: '\u65e5\u5fd7\u4fe1\u606f',
   noLogs: '\u6682\u65e0\u65e5\u5fd7',
   duration: '\u8017\u65f6',
@@ -102,6 +107,8 @@ const UI_TEXT = {
   confidence: '\u7f6e\u4fe1\u5ea6',
   orderCorrected: '\u987a\u5e8f\u5df2\u4fee\u6b63',
   candidateAbnormal: '\u5019\u9009\u5f02\u5e38',
+  expandDetails: '\u5c55\u5f00\u8be6\u60c5',
+  collapseDetails: '\u6536\u8d77\u8be6\u60c5',
   footer:
     '\u672c\u5de5\u5177\u4ec5\u4f9b\u5b66\u4e60\u4e0e\u4ea4\u6d41\uff1b\u751f\u6210\u5185\u5bb9\u8bf7\u4ee5\u6743\u5a01\u8d44\u6599\u4e3a\u51c6\u5e76\u81ea\u884c\u6838\u5bf9\u3002',
 } as const
@@ -422,6 +429,7 @@ function App() {
   const [runtimeLogs, setRuntimeLogs] = useState<GenerationLogItem[]>([])
   const [storageHydrated, setStorageHydrated] = useState(false)
   const [viewingResult, setViewingResult] = useState<ChordResponse | null>(null)
+  const [resultMetaExpanded, setResultMetaExpanded] = useState(false)
   const syncTimerRef = useRef<number | null>(null)
   const [themeMode, setThemeMode] = useState<ThemeMode>(() => {
     if (typeof window === 'undefined') return 'night'
@@ -494,6 +502,10 @@ function App() {
     return favoriteItems.some((item) => item.songName === song)
   }, [currentResult?.song_name, favoriteItems])
   const resultWarnings = useMemo(() => currentResult?.warning_messages ?? [], [currentResult?.warning_messages])
+
+  useEffect(() => {
+    setResultMetaExpanded(false)
+  }, [currentResult?.song_name])
 
   /** ??????? class????? span ????????? */
   const gridFontContext =
@@ -580,10 +592,12 @@ function App() {
   }
 
   const removeHistoryItem = (id: string) => {
+    if (typeof window !== 'undefined' && !window.confirm(UI_TEXT.removeConfirm)) return
     setHistoryItems((prev) => prev.filter((item) => item.id !== id))
   }
 
   const removeFavoriteItem = (id: string) => {
+    if (typeof window !== 'undefined' && !window.confirm(UI_TEXT.removeConfirm)) return
     setFavoriteItems((prev) => prev.filter((item) => item.id !== id))
   }
 
@@ -628,10 +642,10 @@ function App() {
 
       <div className="mx-auto max-w-lg px-4 pb-24 pt-6 sm:px-6">
         {activeTab === 'mine' && (
-          <main className="flex flex-col gap-4">
+          <main className="flex flex-col gap-3 pt-1">
             <section className="surface-card-neon p-5 sm:p-6">
               <div
-                className="inline-flex rounded-full border border-white/10 bg-black/20 p-1"
+                className="mine-tab-switch"
                 role="tablist"
                 aria-label={UI_TEXT.mine}
               >
@@ -640,8 +654,8 @@ function App() {
                   role="tab"
                   aria-selected={mineTab === 'history'}
                   onClick={() => setMineTab('history')}
-                  className={`rounded-full px-3 py-1.5 text-xs font-semibold transition-all-smooth ${
-                    mineTab === 'history' ? 'bg-primary-500 text-black' : 'text-slate-300 hover:bg-white/5'
+                  className={`mine-tab-btn transition-all-smooth ${
+                    mineTab === 'history' ? 'mine-tab-btn-active' : 'text-slate-300 hover:bg-white/5'
                   }`}
                 >
                   {UI_TEXT.history}
@@ -651,9 +665,9 @@ function App() {
                   role="tab"
                   aria-selected={mineTab === 'favorites'}
                   onClick={() => setMineTab('favorites')}
-                  className={`rounded-full px-3 py-1.5 text-xs font-semibold transition-all-smooth ${
+                  className={`mine-tab-btn transition-all-smooth ${
                     mineTab === 'favorites'
-                      ? 'bg-primary-500 text-black'
+                      ? 'mine-tab-btn-active'
                       : 'text-slate-300 hover:bg-white/5'
                   }`}
                 >
@@ -662,39 +676,40 @@ function App() {
               </div>
             </section>
 
-            <section className="surface-card-neon p-5 sm:p-6">
-              <div className="flex flex-col gap-3">
+            <section className="mine-list-shell mt-1">
+              <div className="flex flex-col gap-5">
                 {mineTab === 'history' &&
                   historyItems.map((item) => (
                     <article
                       key={item.id}
-                      className="rounded-xl border border-white/10 bg-black/20 p-3 text-sm"
+                      className="mine-entry-card text-sm"
                     >
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="min-w-0">
-                          <div className="truncate text-base font-semibold text-foreground">
-                            {`\u300a${item.songName}\u300b`}
-                          </div>
-                          <p className="mt-1 text-xs text-on-surface-variant">
-                            {item.artist || '-'} ?{' '}
-                            {new Date(item.createdAt).toLocaleString('zh-CN', { hour12: false })}
-                          </p>
-                        </div>
+                      <div className="mine-entry-head">
+                        <h3 className="mine-entry-title">{`\u300a${item.songName}\u300b`}</h3>
+                      </div>
+                      <p className="mine-meta-line">
+                        <User className="h-3.5 w-3.5" />
+                        <span>{item.artist || '-'}</span>
+                        <span className="mine-meta-dot" aria-hidden />
+                        <span>{new Date(item.createdAt).toLocaleString('zh-CN', { hour12: false })}</span>
+                      </p>
+                      <div className="mine-actions-row">
                         <button
                           type="button"
-                          className="rounded-md border border-red-400/35 px-2 py-1 text-xs text-red-200 hover:bg-red-500/15"
+                          className="mine-action-btn mine-action-btn-danger"
                           onClick={() => removeHistoryItem(item.id)}
                         >
                           {UI_TEXT.remove}
                         </button>
+                        <button
+                          type="button"
+                          className="mine-action-btn mine-action-btn-primary mine-action-btn-wide"
+                          onClick={() => openSavedItem(item)}
+                        >
+                          <ExternalLink className="h-3.5 w-3.5" />
+                          {UI_TEXT.openInGenerator}
+                        </button>
                       </div>
-                      <button
-                        type="button"
-                        className="mt-3 rounded-md border border-white/15 px-3 py-1.5 text-xs text-slate-200 hover:bg-white/5"
-                        onClick={() => openSavedItem(item)}
-                      >
-                        {UI_TEXT.openInGenerator}
-                      </button>
                     </article>
                   ))}
 
@@ -702,33 +717,34 @@ function App() {
                   favoriteItems.map((item) => (
                     <article
                       key={item.id}
-                      className="rounded-xl border border-white/10 bg-black/20 p-3 text-sm"
+                      className="mine-entry-card text-sm"
                     >
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="min-w-0">
-                          <div className="truncate text-base font-semibold text-foreground">
-                            {`\u300a${item.songName}\u300b`}
-                          </div>
-                          <p className="mt-1 text-xs text-on-surface-variant">
-                            {item.artist || '-'} ?{' '}
-                            {new Date(item.createdAt).toLocaleString('zh-CN', { hour12: false })}
-                          </p>
-                        </div>
+                      <div className="mine-entry-head">
+                        <h3 className="mine-entry-title">{`\u300a${item.songName}\u300b`}</h3>
+                      </div>
+                      <p className="mine-meta-line">
+                        <User className="h-3.5 w-3.5" />
+                        <span>{item.artist || '-'}</span>
+                        <span className="mine-meta-dot" aria-hidden />
+                        <span>{new Date(item.createdAt).toLocaleString('zh-CN', { hour12: false })}</span>
+                      </p>
+                      <div className="mine-actions-row">
                         <button
                           type="button"
-                          className="rounded-md border border-red-400/35 px-2 py-1 text-xs text-red-200 hover:bg-red-500/15"
+                          className="mine-action-btn mine-action-btn-danger"
                           onClick={() => removeFavoriteItem(item.id)}
                         >
                           {UI_TEXT.remove}
                         </button>
+                        <button
+                          type="button"
+                          className="mine-action-btn mine-action-btn-primary mine-action-btn-wide"
+                          onClick={() => openSavedItem(item)}
+                        >
+                          <ExternalLink className="h-3.5 w-3.5" />
+                          {UI_TEXT.openInGenerator}
+                        </button>
                       </div>
-                      <button
-                        type="button"
-                        className="mt-3 rounded-md border border-white/15 px-3 py-1.5 text-xs text-slate-200 hover:bg-white/5"
-                        onClick={() => openSavedItem(item)}
-                      >
-                        {UI_TEXT.openInGenerator}
-                      </button>
                     </article>
                   ))}
 
@@ -867,27 +883,29 @@ function App() {
               className="surface-card-neon animate-in fade-in zoom-in-95 slide-in-from-bottom-3 p-5 duration-500 sm:p-6"
               aria-labelledby="result-heading"
             >
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+              <div className="mb-3">
                 <h2
                   id="result-heading"
-                  className="font-display flex min-w-0 flex-1 items-center gap-2 text-lg font-bold tracking-tight text-white"
+                  className="font-display mb-3 flex min-w-0 items-center justify-between gap-3 text-lg font-bold tracking-tight text-white"
                 >
-                  <span className="h-5 w-1 shrink-0 rounded-full bg-primary-500" aria-hidden />
-                  <span className="truncate">{`\u300a${currentResult.song_name}\u300b`}</span>
-                </h2>
-                <div className="flex shrink-0 items-center gap-2">
+                  <span className="flex min-w-0 items-center gap-2">
+                    <span className="h-5 w-1 shrink-0 rounded-full bg-primary-500" aria-hidden />
+                    <span className="truncate">{`\u300a${currentResult.song_name}\u300b`}</span>
+                  </span>
                   <button
                     type="button"
                     onClick={handleToggleFavorite}
-                    className={`inline-flex items-center gap-1 rounded-full border px-3 py-1.5 text-xs font-semibold transition-all-smooth ${
+                    className={`favorite-toggle-btn inline-flex shrink-0 items-center gap-1 rounded-full border px-3 py-1.5 text-xs font-semibold transition-all-smooth ${
                       isFavorited
-                        ? 'border-pink-300/55 bg-pink-400/20 text-pink-100'
+                        ? 'favorite-toggle-btn-active border-pink-300/55 bg-pink-400/20 text-pink-100'
                         : 'border-white/15 bg-black/20 text-slate-200 hover:bg-white/5'
                     }`}
                   >
                     <Heart className="h-3.5 w-3.5" />
                     {isFavorited ? UI_TEXT.favorited : UI_TEXT.favorite}
                   </button>
+                </h2>
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <div
                     className="inline-flex rounded-full border border-white/10 bg-black/20 p-1"
                     role="group"
@@ -916,59 +934,70 @@ function App() {
                       {UI_TEXT.modeSheet}
                     </button>
                   </div>
+                  <button
+                    type="button"
+                    className="rounded-full border border-white/15 bg-black/15 px-3 py-1.5 text-xs text-slate-200 transition-all-smooth hover:bg-white/5"
+                    onClick={() => setResultMetaExpanded((prev) => !prev)}
+                  >
+                    {resultMetaExpanded ? UI_TEXT.collapseDetails : UI_TEXT.expandDetails}
+                  </button>
                 </div>
               </div>
-              {(currentResult.key_signature ||
-                currentResult.time_signature ||
-                currentResult.tempo_bpm ||
-                currentResult.lyrics_source ||
-                typeof currentResult.lyrics_confidence === 'number' ||
-                currentResult.order_corrected ||
-                currentResult.candidate_anomaly_flag) && (
-                <div className="mb-3 flex flex-wrap items-center gap-2 text-xs">
-                  {currentResult.key_signature && (
-                    <span className="rounded-full border border-white/10 bg-black/25 px-2.5 py-1 text-slate-200">
-                      {`${UI_TEXT.keySignature}\uff1a${currentResult.key_signature}`}
-                    </span>
+              {resultMetaExpanded && (
+                <>
+                  {(currentResult.key_signature ||
+                    currentResult.time_signature ||
+                    currentResult.tempo_bpm ||
+                    currentResult.lyrics_source ||
+                    typeof currentResult.lyrics_confidence === 'number' ||
+                    currentResult.order_corrected ||
+                    currentResult.candidate_anomaly_flag) && (
+                    <div className="mb-3 flex flex-wrap items-center gap-2 text-xs">
+                      {currentResult.key_signature && (
+                        <span className="rounded-full border border-white/10 bg-black/25 px-2.5 py-1 text-slate-200">
+                          {`${UI_TEXT.keySignature}\uff1a${currentResult.key_signature}`}
+                        </span>
+                      )}
+                      {currentResult.time_signature && (
+                        <span className="rounded-full border border-white/10 bg-black/25 px-2.5 py-1 text-slate-200">
+                          {`${UI_TEXT.timeSignature}\uff1a${currentResult.time_signature}`}
+                        </span>
+                      )}
+                      {typeof currentResult.tempo_bpm === 'number' && currentResult.tempo_bpm > 0 && (
+                        <span className="rounded-full border border-white/10 bg-black/25 px-2.5 py-1 text-slate-200">
+                          {`${UI_TEXT.tempo}\uff1a${currentResult.tempo_bpm} BPM`}
+                        </span>
+                      )}
+                      {currentResult.lyrics_source && (
+                        <span className="rounded-full border border-white/10 bg-black/25 px-2.5 py-1 text-slate-200">
+                          {`${UI_TEXT.lyricsSource}\uff1a${currentResult.lyrics_source}`}
+                        </span>
+                      )}
+                      {typeof currentResult.lyrics_confidence === 'number' && (
+                        <span className="rounded-full border border-white/10 bg-black/25 px-2.5 py-1 text-slate-200">
+                          {`${UI_TEXT.confidence}\uff1a${currentResult.lyrics_confidence.toFixed(2)}`}
+                        </span>
+                      )}
+                      {currentResult.order_corrected && (
+                        <span className="warning-pill rounded-full border border-amber-300/30 bg-amber-400/15 px-2.5 py-1 text-amber-100">
+                          {UI_TEXT.orderCorrected}
+                        </span>
+                      )}
+                      {currentResult.candidate_anomaly_flag && (
+                        <span className="warning-pill rounded-full border border-amber-300/30 bg-amber-400/15 px-2.5 py-1 text-amber-100">
+                          {UI_TEXT.candidateAbnormal}
+                        </span>
+                      )}
+                    </div>
                   )}
-                  {currentResult.time_signature && (
-                    <span className="rounded-full border border-white/10 bg-black/25 px-2.5 py-1 text-slate-200">
-                      {`${UI_TEXT.timeSignature}\uff1a${currentResult.time_signature}`}
-                    </span>
+                  {resultWarnings.length > 0 && (
+                    <div className="warning-panel mb-3 rounded-xl border border-amber-300/25 bg-amber-400/10 px-4 py-3 text-sm leading-relaxed text-amber-50">
+                      {resultWarnings.map((message, idx) => (
+                        <p key={`${message}-${idx}`}>{message}</p>
+                      ))}
+                    </div>
                   )}
-                  {typeof currentResult.tempo_bpm === 'number' && currentResult.tempo_bpm > 0 && (
-                    <span className="rounded-full border border-white/10 bg-black/25 px-2.5 py-1 text-slate-200">
-                      {`${UI_TEXT.tempo}\uff1a${currentResult.tempo_bpm} BPM`}
-                    </span>
-                  )}
-                  {currentResult.lyrics_source && (
-                    <span className="rounded-full border border-white/10 bg-black/25 px-2.5 py-1 text-slate-200">
-                      {`${UI_TEXT.lyricsSource}\uff1a${currentResult.lyrics_source}`}
-                    </span>
-                  )}
-                  {typeof currentResult.lyrics_confidence === 'number' && (
-                    <span className="rounded-full border border-white/10 bg-black/25 px-2.5 py-1 text-slate-200">
-                      {`${UI_TEXT.confidence}\uff1a${currentResult.lyrics_confidence.toFixed(2)}`}
-                    </span>
-                  )}
-                  {currentResult.order_corrected && (
-                    <span className="rounded-full border border-amber-300/30 bg-amber-400/15 px-2.5 py-1 text-amber-100">
-                      {UI_TEXT.orderCorrected}
-                    </span>
-                  )}
-                  {currentResult.candidate_anomaly_flag && (
-                    <span className="rounded-full border border-amber-300/30 bg-amber-400/15 px-2.5 py-1 text-amber-100">
-                      {UI_TEXT.candidateAbnormal}
-                    </span>
-                  )}
-                </div>
-              )}
-              {resultWarnings.length > 0 && (
-                <div className="mb-3 rounded-xl border border-amber-300/25 bg-amber-400/10 px-4 py-3 text-sm leading-relaxed text-amber-50">
-                  {resultWarnings.map((message, idx) => (
-                    <p key={`${message}-${idx}`}>{message}</p>
-                  ))}
-                </div>
+                </>
               )}
               <div className={`font-mono ${displayMode === 'sheet' ? 'text-sm' : 'text-base'}`}>
                 <div className="rounded-xl border border-white/5 bg-black/25 p-4 ring-1 ring-white/[0.04] sm:p-5">
@@ -986,26 +1015,26 @@ function App() {
               <h2 className="font-display text-base font-semibold text-foreground">
                 {UI_TEXT.logsTitle}
               </h2>
-              <div className="mt-4 flex max-h-[56vh] flex-col gap-2 overflow-auto rounded-xl border border-white/10 bg-black/20 p-3 text-xs text-slate-200">
+              <div className="runtime-log-scroll logs-list-shell mt-4 flex max-h-[56vh] flex-col gap-3 overflow-auto text-xs text-slate-200">
                 {runtimeLogs.map((log) => (
-                  <article key={log.id} className="rounded-lg border border-white/10 bg-black/25 p-3">
-                    <div className="truncate text-sm font-semibold text-foreground">
+                  <article key={log.id} className="logs-entry-card">
+                    <div className="truncate text-base font-semibold text-foreground">
                       {`\u300a${log.songName}\u300b`}
                     </div>
-                    <p className="mt-1 text-[11px] text-on-surface-variant">
+                    <p className="mt-2 text-[11px] text-on-surface-variant">
                       {log.artist || '-'}  {new Date(log.createdAt).toLocaleString('zh-CN', { hour12: false })}
                     </p>
-                    <div className="mt-2 flex flex-wrap items-center gap-2">
-                      <span className="rounded-full border border-white/10 px-2 py-1">
+                    <div className="logs-chip-row mt-3 flex flex-wrap items-center gap-2">
+                      <span className="logs-chip rounded-full border border-white/10 px-2 py-1">
                         {`${UI_TEXT.tokenInput}: ${log.promptTokens}`}
                       </span>
-                      <span className="rounded-full border border-white/10 px-2 py-1">
+                      <span className="logs-chip rounded-full border border-white/10 px-2 py-1">
                         {`${UI_TEXT.tokenOutput}: ${log.completionTokens}`}
                       </span>
-                      <span className="rounded-full border border-white/10 px-2 py-1">
+                      <span className="logs-chip rounded-full border border-white/10 px-2 py-1">
                         {`${UI_TEXT.tokenTotal}: ${log.totalTokens}`}
                       </span>
-                      <span className="rounded-full border border-white/10 px-2 py-1">
+                      <span className="logs-chip rounded-full border border-white/10 px-2 py-1">
                         {`${UI_TEXT.duration}: ${(log.durationMs / 1000).toFixed(2)}s`}
                       </span>
                     </div>
@@ -1024,37 +1053,43 @@ function App() {
         </footer>
       </div>
 
-      <nav className="fixed bottom-0 left-0 right-0 border-t border-white/10 bg-black/55 backdrop-blur-md">
-        <div className="mx-auto flex max-w-lg items-center justify-around px-4 py-2.5">
+      <nav className="bottom-nav-shell fixed bottom-0 left-0 right-0">
+        <div className="bottom-nav-inner mx-auto flex max-w-lg items-center justify-around px-3 py-2">
           <button
             type="button"
             onClick={() => setActiveTab('mine')}
-            className={`flex min-w-[5rem] flex-col items-center gap-1 rounded-lg px-2 py-1 text-xs transition-all-smooth ${
-              activeTab === 'mine' ? 'text-primary-500' : 'text-slate-300'
+            className={`bottom-nav-btn transition-all-smooth ${
+              activeTab === 'mine' ? 'bottom-nav-btn-active' : 'bottom-nav-btn-inactive'
             }`}
           >
-            <UserRound className="h-4 w-4" />
-            <span>{UI_TEXT.mine}</span>
+            <span className="bottom-nav-icon-wrap">
+              <UserRound className="h-4 w-4" />
+            </span>
+            <span className="bottom-nav-label">{UI_TEXT.mine}</span>
           </button>
           <button
             type="button"
             onClick={() => setActiveTab('generator')}
-            className={`flex min-w-[5rem] flex-col items-center gap-1 rounded-lg px-2 py-1 text-xs transition-all-smooth ${
-              activeTab === 'generator' ? 'text-primary-500' : 'text-slate-300'
+            className={`bottom-nav-btn transition-all-smooth ${
+              activeTab === 'generator' ? 'bottom-nav-btn-active' : 'bottom-nav-btn-inactive'
             }`}
           >
-            <Music className="h-4 w-4" />
-            <span>{UI_TEXT.generator}</span>
+            <span className="bottom-nav-icon-wrap">
+              <Music className="h-4 w-4" />
+            </span>
+            <span className="bottom-nav-label">{UI_TEXT.generator}</span>
           </button>
           <button
             type="button"
             onClick={() => setActiveTab('settings')}
-            className={`flex min-w-[5rem] flex-col items-center gap-1 rounded-lg px-2 py-1 text-xs transition-all-smooth ${
-              activeTab === 'settings' ? 'text-primary-500' : 'text-slate-300'
+            className={`bottom-nav-btn transition-all-smooth ${
+              activeTab === 'settings' ? 'bottom-nav-btn-active' : 'bottom-nav-btn-inactive'
             }`}
           >
-            <SettingsIcon className="h-4 w-4" />
-            <span>{UI_TEXT.settings}</span>
+            <span className="bottom-nav-icon-wrap">
+              <SettingsIcon className="h-4 w-4" />
+            </span>
+            <span className="bottom-nav-label">{UI_TEXT.settings}</span>
           </button>
         </div>
       </nav>
